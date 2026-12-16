@@ -20,16 +20,16 @@ function localizeFieldError(field: string, message: string, locale: string): str
     return message;
   }
   if (field === "password") {
-    if (/at least 8|min/i.test(message)) {
+    if (/at least 8|>=8|min/i.test(message)) {
       return locale === "en" ? "Password must be at least 8 characters." : "Mật khẩu phải có ít nhất 8 ký tự.";
     }
     return message;
   }
   if (field === "displayName") {
-    if (/at most 80|max/i.test(message)) {
+    if (/at most 80|<=80|max/i.test(message)) {
       return locale === "en" ? "Display name maximum 80 characters." : "Tên hiển thị tối đa 80 ký tự.";
     }
-    if (/at least 1|min/i.test(message)) {
+    if (/at least 1|>=1|min/i.test(message)) {
       return locale === "en" ? "Display name cannot be empty." : "Tên hiển thị không được để trống.";
     }
     return message;
