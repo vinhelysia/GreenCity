@@ -101,7 +101,15 @@ export class MediaService {
       });
     }
     assertOwnerOrAdmin(auth, asset.ownerId, 'Not allowed to read this media');
-    const body = await this.storage.getObject(asset.objectKey);
+    let body: Buffer;
+    try {
+      body = await this.storage.getObject(asset.objectKey);
+    } catch {
+      throw new NotFoundException({
+        code: 'MEDIA_NOT_FOUND',
+        message: 'Media not found',
+      });
+    }
     if (auth.user.id !== asset.ownerId) {
       await this.audit.record({
         actorId: auth.user.id,

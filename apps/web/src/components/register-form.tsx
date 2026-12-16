@@ -8,7 +8,7 @@ import { RegisterRequestSchema } from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
 import { useRouter, type Pathnames } from "@/i18n/routing";
 import { AuthEntryLink } from "@/components/auth-entry-link";
-import { firstFieldErrors } from "@/lib/api";
+import { firstFieldErrors, marketplaceErrorMessage } from "@/lib/api";
 
 type FormState = "idle" | "submitting" | "success";
 
@@ -41,8 +41,6 @@ export function RegisterForm({ returnTo = "/tai-khoan" }: { returnTo?: Pathnames
   const router = useRouter();
   const locale = useLocale();
   const tAuth = useTranslations("auth");
-  const tVal = useTranslations("validation");
-  const tErr = useTranslations("errors");
 
   const emailId = useId();
   const passwordId = useId();
@@ -83,6 +81,11 @@ export function RegisterForm({ returnTo = "/tai-khoan" }: { returnTo?: Pathnames
     setFormState("submitting");
     const result = await register(parsed.data);
     if (!result.ok) {
+      if (result.error.code === "PHONE_TAKEN") {
+        setServerError(marketplaceErrorMessage(result.error, locale));
+        setFormState("idle");
+        return;
+      }
       if (result.status === 409 || result.error.code === "EMAIL_TAKEN") {
         setFieldErrors({
           email: locale === "en" ? "Email is already registered. Please sign in or use another email." : "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.",
@@ -95,9 +98,7 @@ export function RegisterForm({ returnTo = "/tai-khoan" }: { returnTo?: Pathnames
       } else if (result.error.code === "VALIDATION_ERROR") {
         setServerError(locale === "en" ? "Invalid details. Please check the form." : "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại form.");
       } else {
-        setServerError(
-          result.error.message || tErr("generic"),
-        );
+        setServerError(marketplaceErrorMessage(result.error, locale));
       }
       setFormState("idle");
       return;

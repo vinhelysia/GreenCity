@@ -1,4 +1,8 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { z } from 'zod';
 import type { ReverseGeocodeResult } from '@greencity/shared';
 
@@ -37,8 +41,10 @@ const USER_AGENT = 'GreenCity/1.0 (https://green-city-web.vercel.app)';
  * instance. Scaling past one instance needs a shared limiter (Redis), because
  * the cap is per-IP at Nominatim, not per-process.
  */
+const MAX_QUEUE_DEPTH = 10;
 let chain: Promise<unknown> = Promise.resolve();
 let lastStartedAt = 0;
+let pendingCount = 0;
 
 const defaultSleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -46,6 +52,7 @@ const defaultSleep = (ms: number) =>
 export function resetGeocodingGateForTests(): void {
   chain = Promise.resolve();
   lastStartedAt = 0;
+  pendingCount = 0;
 }
 
 /** Exported for tests: the spacing guarantee is the part worth pinning. */
@@ -53,12 +60,32 @@ export function schedule<T>(
   run: () => Promise<T>,
   sleep: (ms: number) => Promise<void> = defaultSleep,
   now: () => number = Date.now,
+  signal?: AbortSignal,
 ): Promise<T> {
+  if (pendingCount >= MAX_QUEUE_DEPTH) {
+    return Promise.reject(
+      new ServiceUnavailableException({
+        code: 'GEOCODING_FAILED',
+        message: 'Address lookup is temporarily busy',
+      }),
+    );
+  }
+  pendingCount += 1;
   const result = chain.then(async () => {
-    const wait = lastStartedAt + MIN_INTERVAL_MS - now();
-    if (wait > 0) await sleep(wait);
-    lastStartedAt = now();
-    return run();
+    try {
+      if (signal?.aborted) {
+        throw new Error('Geocoding request aborted');
+      }
+      const wait = lastStartedAt + MIN_INTERVAL_MS - now();
+      if (wait > 0) await sleep(wait);
+      if (signal?.aborted) {
+        throw new Error('Geocoding request aborted');
+      }
+      lastStartedAt = now();
+      return await run();
+    } finally {
+      pendingCount = Math.max(0, pendingCount - 1);
+    }
   });
   // Keep the chain alive after a rejection, or one failure stalls every
   // later lookup forever.
@@ -174,6 +201,7 @@ export class GeocodingService {
   async reverse(
     latitude: number,
     longitude: number,
+    signal?: AbortSignal,
   ): Promise<ReverseGeocodeResult> {
     const url = new URL(ENDPOINT);
     url.searchParams.set('format', 'jsonv2');
@@ -184,12 +212,21 @@ export class GeocodingService {
     // Vietnamese place names, since that is what the form expects.
     url.searchParams.set('accept-language', 'vi');
 
-    const response = await schedule(() =>
-      fetch(url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      }),
-    ).catch(() => null);
+    const response = await schedule(
+      () =>
+        fetch(url, {
+          headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+          signal: signal
+            ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), signal])
+            : AbortSignal.timeout(TIMEOUT_MS),
+        }),
+      defaultSleep,
+      Date.now,
+      signal,
+    ).catch((err: unknown) => {
+      if (err instanceof ServiceUnavailableException) throw err;
+      return null;
+    });
 
     if (!response || !response.ok) {
       throw new BadGatewayException({

@@ -8,12 +8,14 @@ import {
   Post,
   Req,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { AuthContext } from '../authz/auth-context';
 import { CurrentUser } from '../authz/current-user.decorator';
 import { getRequestId } from '../common/request-id';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { loadEnv } from '../config/env';
 import { PaymentService } from './payment.service';
 
 /**
@@ -41,6 +43,12 @@ export class PaymentController {
   constructor(private readonly payments: PaymentService) {}
 
   @Post()
+  @Throttle({
+    default: {
+      limit: () => (loadEnv().NODE_ENV === 'test' ? 200 : 10),
+      ttl: 60_000,
+    },
+  })
   async create(
     @CurrentUser() auth: AuthContext,
     @Body(new ZodValidationPipe(CreateSubscriptionPaymentBodySchema))

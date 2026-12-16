@@ -14,9 +14,15 @@ import type { AuthContext } from '../authz/auth-context';
 import { GeocodingService } from './geocoding.service';
 import { LocationService } from './location.service';
 
+const boundedCoord = (min: number, max: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.coerce.number().finite().min(min).max(max),
+  );
+
 const ReverseQuerySchema = z.object({
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
+  lat: boundedCoord(-90, 90),
+  lng: boundedCoord(-180, 180),
 });
 
 @Controller('locations')
@@ -29,17 +35,28 @@ export class LocationController {
   /**
    * Pin → Vietnamese address components.
    *
-   * Authenticated and rate limited because every call bills Google. A signed-in
-   * user dropping a pin makes a handful of these; anything near the limit is
-   * someone using us as a free geocoding proxy.
+   * Authenticated and rate limited to stay within Nominatim's 1 req/s usage
+   * policy and prevent abuse as a free geocoding proxy.
    */
   @Get('reverse-geocode')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async reverseGeocode(
     @Query(new ZodValidationPipe(ReverseQuerySchema))
     query: z.infer<typeof ReverseQuerySchema>,
+    @Req() req: Request,
   ): Promise<ReverseGeocodeResult> {
-    return this.geocoding.reverse(query.lat, query.lng);
+    const controller = new AbortController();
+    const onClose = () => controller.abort();
+    req.on?.('close', onClose);
+    try {
+      return await this.geocoding.reverse(
+        query.lat,
+        query.lng,
+        controller.signal,
+      );
+    } finally {
+      req.off?.('close', onClose);
+    }
   }
 
   @Post()

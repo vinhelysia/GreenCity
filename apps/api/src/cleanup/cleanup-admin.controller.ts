@@ -1,9 +1,13 @@
-import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import {
   CleanupReportStatusSchema,
   type CleanupReportStatus,
 } from '@greencity/shared';
+import type { Request } from 'express';
+import type { AuthContext } from '../authz/auth-context';
+import { CurrentUser } from '../authz/current-user.decorator';
+import { getRequestId } from '../common/request-id';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { Roles } from '../authz/roles.decorator';
 import { RolesGuard } from '../authz/roles.guard';
@@ -28,12 +32,20 @@ export class CleanupAdminController {
   }
 
   @Post(':id/verify')
-  async verify(@Param('id') id: string) {
-    return this.cleanupService.adminVerify(id);
+  async verify(
+    @CurrentUser() auth: AuthContext,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.cleanupService.adminVerify(id, auth, getRequestId(req));
   }
 
   @Post(':id/reject')
-  async reject(@Param('id') id: string) {
-    return this.cleanupService.adminReject(id);
+  async reject(
+    @CurrentUser() auth: AuthContext,
+    @Param('id') id: string,
+    @Req() req: Request,
+  ) {
+    return this.cleanupService.adminReject(id, auth, getRequestId(req));
   }
 }

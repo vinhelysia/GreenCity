@@ -38,9 +38,12 @@ export function LocationPicker({
   const markerRef = useRef<LeafletNS.Marker | null>(null);
   const leafletRef = useRef<typeof LeafletNS | null>(null);
   // Read inside Leaflet event handlers, which are bound once and would
-  // otherwise capture the first render's onChange forever.
+  // otherwise capture the first render's onChange/disabled forever.
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const disabledRef = useRef(Boolean(disabled));
+  disabledRef.current = Boolean(disabled);
+  const internalChangeRef = useRef(false);
 
   const [geoState, setGeoState] = useState<GeoState>({ kind: "idle" });
   const [lookingUp, setLookingUp] = useState(false);
@@ -95,20 +98,25 @@ export function LocationPicker({
       });
 
       const marker = L.marker([start.latitude, start.longitude], {
-        draggable: true,
+        draggable: !disabledRef.current,
         icon,
         keyboard: true,
       }).addTo(map);
       markerRef.current = marker;
 
       marker.on("dragend", () => {
-        const p = marker.getLatLng();
+        const p = marker.getLatLng().wrap();
+        marker.setLatLng(p);
+        internalChangeRef.current = true;
         onChangeRef.current({ latitude: p.lat, longitude: p.lng });
       });
 
       map.on("click", (e: LeafletNS.LeafletMouseEvent) => {
-        marker.setLatLng(e.latlng);
-        onChangeRef.current({ latitude: e.latlng.lat, longitude: e.latlng.lng });
+        if (disabledRef.current) return;
+        const p = e.latlng.wrap();
+        marker.setLatLng(p);
+        internalChangeRef.current = true;
+        onChangeRef.current({ latitude: p.lat, longitude: p.lng });
       });
     })();
 
@@ -123,10 +131,20 @@ export function LocationPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const marker = markerRef.current;
+    if (!marker?.dragging) return;
+    marker.dragging[disabled ? "disable" : "enable"]();
+  }, [disabled]);
+
   // Follow external coordinate changes (the GPS button) without recreating the map.
   useEffect(() => {
     if (!value || !mapRef.current || !markerRef.current) return;
     markerRef.current.setLatLng([value.latitude, value.longitude]);
+    if (internalChangeRef.current) {
+      internalChangeRef.current = false;
+      return;
+    }
     mapRef.current.setView([value.latitude, value.longitude], 17);
   }, [value]);
 
@@ -143,6 +161,7 @@ export function LocationPicker({
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         };
+        internalChangeRef.current = false;
         onChange(coords);
         void lookUpAddress(coords);
       },

@@ -221,20 +221,43 @@ function SubmitScrapRequestForm({
     | { status: "done"; mediaAssetId: string; previewUrl: string }
     | { status: "error"; message: string }
   >({ status: "idle" });
+  const previewUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const activeCategories = categories.filter((c) => c.active);
 
   async function onPhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     const previewUrl = URL.createObjectURL(file);
+    previewUrlRef.current = previewUrl;
     setPhotoState({ status: "uploading" });
     const result = checkAuthExpiry(
       await uploadMedia(file),
       clearSessionAndRedirect,
     );
+    if (!mountedRef.current || previewUrlRef.current !== previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      return;
+    }
     if (!result.ok) {
       URL.revokeObjectURL(previewUrl);
+      previewUrlRef.current = null;
       setPhotoState({
         status: "error",
         message: marketplaceErrorMessage(result.error, locale),
@@ -288,10 +311,11 @@ function SubmitScrapRequestForm({
     }
 
     setSubmitState("success");
-    setPhotoState((prev) => {
-      if (prev.status === "done") URL.revokeObjectURL(prev.previewUrl);
-      return { status: "idle" };
-    });
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPhotoState({ status: "idle" });
     form.reset();
     onSubmitted();
   }
@@ -537,16 +561,19 @@ function MyScrapRequests({
   async function onReject(id: string) {
     setRowAction((s) => ({ ...s, [id]: "rejecting" }));
     setRowError((s) => ({ ...s, [id]: "" }));
-    const result = checkAuthExpiry(
-      await rejectScrapRequestQuote(id),
-      clearSessionAndRedirect,
-    );
-    if (!result.ok) {
-      setRowError((s) => ({ ...s, [id]: marketplaceErrorMessage(result.error, locale) }));
+    try {
+      const result = checkAuthExpiry(
+        await rejectScrapRequestQuote(id),
+        clearSessionAndRedirect,
+      );
+      if (!result.ok) {
+        setRowError((s) => ({ ...s, [id]: marketplaceErrorMessage(result.error, locale) }));
+        return;
+      }
+      await load();
+    } finally {
       setRowAction((s) => ({ ...s, [id]: undefined }));
-      return;
     }
-    await load();
   }
 
   async function onAccept(id: string, pricePerKgVnd: number) {
@@ -556,16 +583,19 @@ function MyScrapRequests({
     if (!confirmed) return;
     setRowAction((s) => ({ ...s, [id]: "accepting" }));
     setRowError((s) => ({ ...s, [id]: "" }));
-    const result = checkAuthExpiry(
-      await acceptScrapRequestQuote(id),
-      clearSessionAndRedirect,
-    );
-    if (!result.ok) {
-      setRowError((s) => ({ ...s, [id]: marketplaceErrorMessage(result.error, locale) }));
+    try {
+      const result = checkAuthExpiry(
+        await acceptScrapRequestQuote(id),
+        clearSessionAndRedirect,
+      );
+      if (!result.ok) {
+        setRowError((s) => ({ ...s, [id]: marketplaceErrorMessage(result.error, locale) }));
+        return;
+      }
+      await load();
+    } finally {
       setRowAction((s) => ({ ...s, [id]: undefined }));
-      return;
     }
-    await load();
   }
 
   return (

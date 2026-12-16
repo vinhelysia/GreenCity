@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { GoogleOAuthStatusSchema, GoogleOAuthUrlSchema } from "@greencity/shared";
-import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
+import { apiFetch, checkAuthExpiry } from "@/lib/api";
 import { getPathname, type Pathnames } from "@/i18n/routing";
 
 export function GoogleAuthButton(props: { returnTo?: Pathnames; link?: boolean; disabled?: boolean }) {
@@ -14,6 +15,7 @@ export function GoogleAuthButton(props: { returnTo?: Pathnames; link?: boolean; 
 function GoogleAuthAction({ returnTo = "/tai-khoan", link = false, disabled = false }: { returnTo?: Pathnames; link?: boolean; disabled?: boolean }) {
   const locale = useLocale();
   const t = useTranslations("auth");
+  const { clearSessionAndRedirect } = useAuth();
   const params = useSearchParams();
   const [status, setStatus] = useState<{ enabled: boolean; linked: boolean } | null>(null);
   const [pending, setPending] = useState(false);
@@ -33,9 +35,10 @@ function GoogleAuthAction({ returnTo = "/tai-khoan", link = false, disabled = fa
     if (pending) return;
     setPending(true);
     setFailed(false);
-    const result = await apiFetch<unknown>(link ? "/api/auth/google/link" : "/api/auth/google/start", {
+    const rawResult = await apiFetch<unknown>(link ? "/api/auth/google/link" : "/api/auth/google/start", {
       method: "POST", body: JSON.stringify({ returnTo: getPathname({ locale: locale === "en" ? "en" : "vi", href: returnTo }) }),
     });
+    const result = link ? checkAuthExpiry(rawResult, clearSessionAndRedirect) : rawResult;
     const parsed = result.ok ? GoogleOAuthUrlSchema.safeParse(result.data) : null;
     if (parsed?.success) { window.location.assign(parsed.data.url); return; }
     setFailed(true);

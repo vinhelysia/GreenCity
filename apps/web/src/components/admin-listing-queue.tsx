@@ -4,7 +4,12 @@ import { AuthEntryLink } from "@/components/auth-entry-link";
 
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { AdminListingList } from "@greencity/shared";
+import {
+  CancelReservationSchema,
+  CompleteReservationSchema,
+  ScheduleReservationSchema,
+  type AdminListingList,
+} from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
 import { EmptyState } from "@/components/empty-state";
 import { ReservationSummary } from "@/components/reservation-details";
@@ -63,9 +68,9 @@ export function AdminListingQueue() {
   }, [clearSessionAndRedirect, locale]);
 
   useEffect(() => {
-    if (authStatus !== "authenticated") return;
+    if (authStatus !== "authenticated" || !isAdmin) return;
     void load();
-  }, [authStatus, load]);
+  }, [authStatus, isAdmin, load]);
 
   const loadMore = useCallback(async () => {
     if (
@@ -226,21 +231,98 @@ function AdminListingRow({
     event.preventDefault();
     if (!reservation || submitting) return;
     const data = new FormData(event.currentTarget);
-    const appointment = new Date(String(data.get("scheduledAt")));
-    if (action === "schedule" && !Number.isFinite(appointment.getTime())) {
-      setServerError(t("appointment"));
-      return;
-    }
     setServerError(null);
+
+    let request: Promise<Awaited<ReturnType<typeof scheduleReservation>>>;
+    if (action === "schedule") {
+      const scheduledAtRaw = String(data.get("scheduledAt") ?? "");
+      const appointment = new Date(scheduledAtRaw);
+      if (!scheduledAtRaw || !Number.isFinite(appointment.getTime())) {
+        setServerError(
+          locale === "en"
+            ? "Please enter a valid pickup date and time."
+            : "Vui lòng chọn ngày giờ lấy hàng hợp lệ.",
+        );
+        return;
+      }
+      const parsed = ScheduleReservationSchema.safeParse({
+        scheduledAt: appointment.toISOString(),
+        pickupLocation: String(data.get("pickupLocation") ?? "").trim(),
+        coordinatorContact: String(data.get("coordinatorContact") ?? "").trim(),
+      });
+      if (!parsed.success) {
+        const fields = parsed.error.flatten().fieldErrors;
+        if (fields.pickupLocation) {
+          setServerError(
+            locale === "en"
+              ? "Meeting point must be 3–240 characters."
+              : "Điểm hẹn phải từ 3 đến 240 ký tự.",
+          );
+        } else if (fields.coordinatorContact) {
+          setServerError(
+            locale === "en"
+              ? "Coordinator contact must be 3–160 characters."
+              : "Liên hệ điều phối phải từ 3 đến 160 ký tự.",
+          );
+        } else {
+          setServerError(
+            locale === "en"
+              ? "Please enter a valid pickup date and time."
+              : "Vui lòng chọn ngày giờ lấy hàng hợp lệ.",
+          );
+        }
+        return;
+      }
+      request = scheduleReservation(reservation.id, parsed.data);
+    } else if (action === "complete") {
+      const weightRaw = String(data.get("actualWeightKg") ?? "").trim();
+      const amountRaw = String(data.get("sellerReceivedAmountVnd") ?? "").trim();
+      const parsed = CompleteReservationSchema.safeParse({
+        actualWeightKg: weightRaw ? Number(weightRaw) : Number.NaN,
+        sellerReceivedAmountVnd: amountRaw ? Number(amountRaw) : Number.NaN,
+        receiptNote: String(data.get("receiptNote") ?? "").trim(),
+      });
+      if (!parsed.success) {
+        const fields = parsed.error.flatten().fieldErrors;
+        if (fields.actualWeightKg) {
+          setServerError(
+            locale === "en"
+              ? "Actual weight must be greater than 0 and at most 1,000 kg."
+              : "Khối lượng thực cân phải lớn hơn 0 và tối đa 1.000 kg.",
+          );
+        } else if (fields.sellerReceivedAmountVnd) {
+          setServerError(
+            locale === "en"
+              ? "Seller received amount must be a positive whole number."
+              : "Số tiền seller nhận phải là số nguyên dương.",
+          );
+        } else {
+          setServerError(
+            locale === "en"
+              ? "Receipt note must be 3–500 characters."
+              : "Ghi chú biên nhận phải từ 3 đến 500 ký tự.",
+          );
+        }
+        return;
+      }
+      request = completeReservation(reservation.id, parsed.data);
+    } else {
+      const parsed = CancelReservationSchema.safeParse({
+        reason: String(data.get("reason") ?? "").trim(),
+      });
+      if (!parsed.success) {
+        setServerError(
+          locale === "en"
+            ? "Cancellation reason must be 3–500 characters."
+            : "Lý do hủy phải từ 3 đến 500 ký tự.",
+        );
+        return;
+      }
+      request = cancelReservation(reservation.id, parsed.data);
+    }
+
     setSubmitting(true);
-    const result = checkAuthExpiry(
-      await (action === "schedule"
-        ? scheduleReservation(reservation.id, { scheduledAt: appointment.toISOString(), pickupLocation: String(data.get("pickupLocation")), coordinatorContact: String(data.get("coordinatorContact")) })
-        : action === "complete"
-          ? completeReservation(reservation.id, { actualWeightKg: Number(data.get("actualWeightKg")), sellerReceivedAmountVnd: Number(data.get("sellerReceivedAmountVnd")), receiptNote: String(data.get("receiptNote")) })
-          : cancelReservation(reservation.id, { reason: String(data.get("reason")) })),
-      clearSessionAndRedirect,
-    );
+    const result = checkAuthExpiry(await request, clearSessionAndRedirect);
     setSubmitting(false);
     if (!result.ok) {
       setServerError(marketplaceErrorMessage(result.error, locale));

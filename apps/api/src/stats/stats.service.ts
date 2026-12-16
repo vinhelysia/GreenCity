@@ -11,7 +11,10 @@ export class StatsService {
       await Promise.all([
         this.prisma.marketplaceListing.count({ where: { status: 'AVAILABLE' } }),
         this.prisma.cleanupReport.count({ where: { status: 'VERIFIED' } }),
-        this.prisma.marketplaceListing.aggregate({ _sum: { estimatedWeightKg: true } }),
+        this.prisma.marketplaceListing.aggregate({
+          where: { status: { not: 'CANCELLED' } },
+          _sum: { estimatedWeightKg: true },
+        }),
         // Awards only: a future redemption writes negative deltas, and those
         // must not subtract from "points ever granted".
         this.prisma.pointEntry.aggregate({

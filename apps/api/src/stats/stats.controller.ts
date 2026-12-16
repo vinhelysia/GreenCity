@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Header } from '@nestjs/common';
 import type { HomeStats } from '@greencity/shared';
 import { Public } from '../authz/authenticated.guard';
 import { StatsService } from './stats.service';
@@ -9,6 +9,7 @@ export class StatsController {
 
   @Public()
   @Get()
+  @Header('Cache-Control', 'public, max-age=30')
   async getHomeStats(): Promise<HomeStats> {
     return this.statsService.getHomeStats();
   }

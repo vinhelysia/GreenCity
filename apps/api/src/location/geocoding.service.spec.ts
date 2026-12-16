@@ -140,4 +140,49 @@ describe('geocoding: Nominatim rate gate', () => {
       'recovered',
     );
   });
+
+  it('caps queued lookups at MAX_QUEUE_DEPTH without corrupting the chain', async () => {
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const sleep = async () => {};
+    const now = () => 10_000;
+
+    const queued = [
+      schedule(async () => {
+        await firstGate;
+        return 0;
+      }, sleep, now),
+    ];
+    for (let i = 1; i < 10; i += 1) {
+      queued.push(schedule(async () => i, sleep, now));
+    }
+
+    await expect(schedule(async () => 99, sleep, now)).rejects.toMatchObject({
+      status: 503,
+      response: { code: 'GEOCODING_FAILED' },
+    });
+
+    releaseFirst();
+    await expect(Promise.all(queued)).resolves.toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    ]);
+    await expect(schedule(async () => 'after-drain', sleep, now)).resolves.toBe(
+      'after-drain',
+    );
+  });
+
+  it('skips executing run when signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const run = jest.fn(async () => 'should-not-run');
+    const sleep = jest.fn(async () => {});
+
+    await expect(
+      schedule(run, sleep, () => 10_000, controller.signal),
+    ).rejects.toThrow('aborted');
+    expect(run).not.toHaveBeenCalled();
+    expect(sleep).not.toHaveBeenCalled();
+  });
 });

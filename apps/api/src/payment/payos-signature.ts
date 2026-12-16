@@ -44,7 +44,7 @@ function sortObjDataByKey(object: Record<string, unknown>) {
     .reduce<Record<string, unknown>>((obj, key) => {
       obj[key] = object[key];
       return obj;
-    }, {});
+    }, Object.create(null) as Record<string, unknown>);
 }
 
 /**
@@ -75,7 +75,11 @@ export function canonicalizeData(data: Record<string, unknown>): string {
       if (value && Array.isArray(value)) {
         value = JSON.stringify(
           value.map((element) =>
-            sortObjDataByKey(element as Record<string, unknown>),
+            element !== null &&
+            typeof element === 'object' &&
+            !Array.isArray(element)
+              ? sortObjDataByKey(element as Record<string, unknown>)
+              : element,
           ),
         );
       }

@@ -41,9 +41,21 @@ export class SubscriptionService {
       orderBy: { expiresAt: 'desc' },
     });
     if (active) {
+      const furthest = await this.prisma.subscription.findFirst({
+        where: {
+          userId,
+          status: 'ACTIVE',
+          expiresAt: { gt: now },
+        },
+        orderBy: { expiresAt: 'desc' },
+      });
+      const subscription = toSubscriptionDto(active);
       return {
         eligible: true,
-        subscription: toSubscriptionDto(active),
+        subscription:
+          furthest && furthest.expiresAt > active.expiresAt
+            ? { ...subscription, expiresAt: furthest.expiresAt.toISOString() }
+            : subscription,
         checkoutAvailable,
       };
     }
@@ -94,7 +106,6 @@ export class SubscriptionService {
       where: {
         userId: user.id,
         status: 'ACTIVE',
-        startsAt: { lte: now },
         expiresAt: { gt: now },
       },
       orderBy: { expiresAt: 'desc' },

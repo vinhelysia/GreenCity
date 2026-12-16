@@ -54,9 +54,9 @@ export function AdminCleanupQueue() {
   }, [clearSessionAndRedirect, locale]);
 
   useEffect(() => {
-    if (authStatus !== "authenticated") return;
+    if (authStatus !== "authenticated" || !isAdmin) return;
     void load();
-  }, [authStatus, load]);
+  }, [authStatus, isAdmin, load]);
 
   if (authStatus === "loading") {
     return (

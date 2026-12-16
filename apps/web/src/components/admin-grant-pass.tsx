@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { grantSubscription, marketplaceErrorMessage } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
+import { checkAuthExpiry, grantSubscription, marketplaceErrorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 
 /**
@@ -19,12 +20,13 @@ import { formatDate } from "@/lib/format";
 export function AdminGrantPass() {
   const locale = useLocale();
   const t = useTranslations("admin");
+  const { status, user, clearSessionAndRedirect } = useAuth();
   const emailId = useId();
   const daysId = useId();
   const noteId = useId();
 
   const [email, setEmail] = useState("");
-  const [durationDays, setDurationDays] = useState(30);
+  const [durationDaysInput, setDurationDaysInput] = useState("30");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,17 +35,40 @@ export function AdminGrantPass() {
     expiresAt: string;
   } | null>(null);
 
+  if (status !== "authenticated" || !user?.roles.includes("ADMIN")) {
+    return null;
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    setSubmitting(true);
     setError(null);
     setGranted(null);
 
-    const result = await grantSubscription({
-      email: email.trim(),
-      durationDays,
-      note: note.trim(),
-    });
+    const trimmedDays = durationDaysInput.trim();
+    const durationDays = Number(trimmedDays);
+    if (
+      !trimmedDays ||
+      !Number.isInteger(durationDays) ||
+      durationDays < 1 ||
+      durationDays > 365
+    ) {
+      setError(
+        locale === "en"
+          ? "Duration must be a whole number between 1 and 365 days."
+          : "Số ngày hiệu lực phải là số nguyên từ 1 đến 365.",
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    const result = checkAuthExpiry(
+      await grantSubscription({
+        email: email.trim(),
+        durationDays,
+        note: note.trim(),
+      }),
+      clearSessionAndRedirect,
+    );
     setSubmitting(false);
 
     if (!result.ok) {
@@ -105,8 +130,8 @@ export function AdminGrantPass() {
             min={1}
             max={365}
             required
-            value={durationDays}
-            onChange={(e) => setDurationDays(Number(e.target.value))}
+            value={durationDaysInput}
+            onChange={(e) => setDurationDaysInput(e.target.value)}
             className="mt-1 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-sm tabular-nums text-ink"
           />
         </div>

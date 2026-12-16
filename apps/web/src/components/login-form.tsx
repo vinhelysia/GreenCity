@@ -6,7 +6,7 @@ import { LoginRequestSchema } from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
 import { useRouter, type Pathnames } from "@/i18n/routing";
 import { AuthEntryLink } from "@/components/auth-entry-link";
-import { firstFieldErrors } from "@/lib/api";
+import { firstFieldErrors, marketplaceErrorMessage } from "@/lib/api";
 import { GoogleAuthButton } from "./google-auth-button";
 
 type FormState = "idle" | "submitting" | "success";
@@ -16,7 +16,6 @@ export function LoginForm({ returnTo = "/tai-khoan" }: { returnTo?: Pathnames })
   const locale = useLocale();
   const tAuth = useTranslations("auth");
   const tVal = useTranslations("validation");
-  const tErr = useTranslations("errors");
 
   const emailId = useId();
   const passwordId = useId();
@@ -70,9 +69,7 @@ export function LoginForm({ returnTo = "/tai-khoan" }: { returnTo?: Pathnames })
       } else if (result.status === 429) {
         setServerError(locale === "en" ? "Too many attempts. Please try again in a moment." : "Quá nhiều lần thử. Vui lòng đợi một chút rồi thử lại.");
       } else {
-        setServerError(
-          result.error.message || tErr("generic"),
-        );
+        setServerError(marketplaceErrorMessage(result.error, locale));
       }
       setFormState("idle");
       return;

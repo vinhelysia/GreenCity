@@ -58,6 +58,17 @@ export class ScrapRequestService {
       });
     }
 
+    const usedInCleanup = await this.prisma.cleanupReport?.findUnique({
+      where: { mediaAssetId: body.mediaAssetId },
+      select: { id: true },
+    });
+    if (usedInCleanup) {
+      throw new ConflictException({
+        code: 'MEDIA_ALREADY_USED',
+        message: 'This photo is already attached to another record',
+      });
+    }
+
     let created;
     try {
       created = await this.prisma.scrapRequest.create({
@@ -83,6 +94,14 @@ export class ScrapRequestService {
       }
       throw err;
     }
+
+    await this.audit.record({
+      actorId: auth.user.id,
+      action: 'scrap_request.submit',
+      targetType: 'ScrapRequest',
+      targetId: created.id,
+      requestId,
+    });
 
     return toScrapRequestDto({ ...created, quotes: [] });
   }
@@ -267,6 +286,7 @@ export class ScrapRequestService {
         },
       },
       orderBy: { createdAt: 'asc' },
+      take: 200,
     });
     return { requests: rows.map(toScrapRequestDto) };
   }
@@ -306,11 +326,6 @@ export class ScrapRequestService {
     let quote;
     try {
       quote = await this.prisma.$transaction(async (tx) => {
-        await tx.quote.updateMany({
-          where: { scrapRequestId: id, status: 'PENDING' },
-          data: { status: 'SUPERSEDED' },
-        });
-
         const reqUpdate = await tx.scrapRequest.updateMany({
           where: { id, status: { in: [...QUOTABLE_STATUSES] } },
           data: { status: 'QUOTED' },
@@ -321,6 +336,11 @@ export class ScrapRequestService {
             message: 'Scrap request cannot be quoted in its current state',
           });
         }
+
+        await tx.quote.updateMany({
+          where: { scrapRequestId: id, status: 'PENDING' },
+          data: { status: 'SUPERSEDED' },
+        });
 
         return tx.quote.create({
           data: {

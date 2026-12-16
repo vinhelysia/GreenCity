@@ -14,9 +14,10 @@ import { fetchChatwootIdentity } from "@/lib/api";
  * it needs no code change.
  *
  * Only the website token and base URL belong in the browser. The inbox HMAC
- * secret is server-side and is deliberately absent here: this widget starts
- * anonymous conversations only, so agents must not treat a visitor's claimed
- * identity as verified.
+ * secret is server-side and is deliberately absent here: when identity
+ * validation is configured on the API, signed-in visitors are bound via
+ * `/api/chatwoot/identity` with a server-issued HMAC; anonymous visitors and
+ * environments without the HMAC secret fall back to anonymous conversations.
  *
  * Injected by hand rather than with next/script: the `lazyOnload` strategy did
  * not inject the tag at all in this App Router layout, and `beforeInteractive`
@@ -31,6 +32,27 @@ const BASE_URL = process.env.NEXT_PUBLIC_CHATWOOT_BASE_URL;
 const WEBSITE_TOKEN = process.env.NEXT_PUBLIC_CHATWOOT_WEBSITE_TOKEN;
 
 const SCRIPT_ID = "chatwoot-sdk";
+const CHATWOOT_BOUND_KEY = "greencity.chatwootBound";
+
+function readChatwootBound(): boolean {
+  try {
+    return window.sessionStorage.getItem(CHATWOOT_BOUND_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeChatwootBound(bound: boolean): void {
+  try {
+    if (bound) {
+      window.sessionStorage.setItem(CHATWOOT_BOUND_KEY, "1");
+    } else {
+      window.sessionStorage.removeItem(CHATWOOT_BOUND_KEY);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 declare global {
   interface Window {
@@ -67,17 +89,19 @@ export function ChatwootWidget() {
     // locale change, or StrictMode's double effect in development.
     if (document.getElementById(SCRIPT_ID)) return;
 
+    const baseUrl = BASE_URL.replace(/\/+$/, "");
+
     // run() is what reads chatwootSettings, so it has to exist first.
     window.chatwootSettings = { locale, position: "right", type: "standard" };
 
     const script = document.createElement("script");
     script.id = SCRIPT_ID;
-    script.src = `${BASE_URL}/packs/js/sdk.js`;
+    script.src = `${baseUrl}/packs/js/sdk.js`;
     script.async = true;
     script.onload = () => {
       window.chatwootSDK?.run({
         websiteToken: WEBSITE_TOKEN,
-        baseUrl: BASE_URL,
+        baseUrl,
       });
     };
     script.onerror = () => {
@@ -110,11 +134,20 @@ export function ChatwootWidget() {
     if (!sdkReady) return;
 
     const currentId = user?.id ?? null;
-    if (boundUserRef.current === currentId) return;
+    if (boundUserRef.current === currentId) {
+      if (currentId === null && readChatwootBound()) {
+        window.$chatwoot?.reset();
+        writeChatwootBound(false);
+      }
+      return;
+    }
 
     // Covers logout and A→B switching. Skipped on the first bind, when there
-    // is nothing to clear.
-    if (boundUserRef.current !== null) window.$chatwoot?.reset();
+    // is nothing to clear (unless a prior tab session left a bound flag).
+    if (boundUserRef.current !== null || (currentId === null && readChatwootBound())) {
+      window.$chatwoot?.reset();
+      writeChatwootBound(false);
+    }
     boundUserRef.current = currentId;
 
     if (!currentId) return;
@@ -127,9 +160,11 @@ export function ChatwootWidget() {
       if (cancelled || !result.ok) return;
       // A slow response must not bind a stale identity after another switch.
       if (boundUserRef.current !== currentId) return;
-      window.$chatwoot?.setUser(result.data.userId, {
+      if (!window.$chatwoot) return;
+      window.$chatwoot.setUser(result.data.userId, {
         identifier_hash: result.data.identifierHash,
       });
+      writeChatwootBound(true);
     })();
 
     return () => {

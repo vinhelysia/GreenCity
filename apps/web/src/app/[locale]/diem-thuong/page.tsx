@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { RewardOfferPreviewDialog } from "@/components/reward-offer-preview-dialog";
 import { Section } from "@/components/section";
 import { SignInRequired } from "@/components/sign-in-required";
-import { fetchMyPoints, fetchRewardOffers } from "@/lib/api";
+import { checkAuthExpiry, fetchMyPoints, fetchRewardOffers } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/format";
 
 type LoadState<T> =
@@ -22,7 +22,7 @@ export default function DiemThuongPage() {
   const locale = useLocale();
   const t = useTranslations("rewards");
   const tCommon = useTranslations("common");
-  const { status: authStatus } = useAuth();
+  const { status: authStatus, clearSessionAndRedirect } = useAuth();
   const [pointsState, setPointsState] = useState<LoadState<PointsBalance>>({
     status: "loading",
   });
@@ -43,7 +43,7 @@ export default function DiemThuongPage() {
     let cancelled = false;
 
     void (async () => {
-      const res = await fetchMyPoints();
+      const res = checkAuthExpiry(await fetchMyPoints(), clearSessionAndRedirect);
       if (cancelled) return;
       if (!res.ok) {
         setPointsState({
@@ -58,14 +58,14 @@ export default function DiemThuongPage() {
     return () => {
       cancelled = true;
     };
-  }, [authStatus, locale]);
+  }, [authStatus, clearSessionAndRedirect, locale]);
 
   useEffect(() => {
     if (authStatus !== "authenticated") return;
     let cancelled = false;
 
     void (async () => {
-      const res = await fetchRewardOffers();
+      const res = checkAuthExpiry(await fetchRewardOffers(), clearSessionAndRedirect);
       if (cancelled) return;
       if (!res.ok) {
         setOffersState({
@@ -80,7 +80,7 @@ export default function DiemThuongPage() {
     return () => {
       cancelled = true;
     };
-  }, [authStatus, locale]);
+  }, [authStatus, clearSessionAndRedirect, locale]);
 
   return (
     <div className="min-w-0 space-y-8">

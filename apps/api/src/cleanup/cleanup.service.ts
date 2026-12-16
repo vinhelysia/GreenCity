@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type {
@@ -12,6 +13,7 @@ import type {
   CreateCleanupReport,
   PublicCleanupReportList,
 } from '@greencity/shared';
+import { AuditService } from '../audit/audit.service';
 import type { AuthContext } from '../authz/auth-context';
 import { PointsService } from '../points/points.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -30,11 +32,13 @@ export class CleanupService {
     private readonly prisma: PrismaService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly points: PointsService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   async submit(
     auth: AuthContext,
     body: CreateCleanupReport,
+    requestId?: string,
   ): Promise<CleanupReportDto> {
     const media = await this.prisma.mediaAsset.findFirst({
       where: { id: body.mediaAssetId, ownerId: auth.user.id, deletedAt: null },
@@ -43,6 +47,17 @@ export class CleanupService {
       throw new NotFoundException({
         code: 'MEDIA_NOT_OWNED',
         message: 'Media asset not found',
+      });
+    }
+
+    const usedInScrap = await this.prisma.scrapRequest?.findUnique({
+      where: { mediaAssetId: body.mediaAssetId },
+      select: { id: true },
+    });
+    if (usedInScrap) {
+      throw new ConflictException({
+        code: 'MEDIA_ALREADY_USED',
+        message: 'Photo already used',
       });
     }
 
@@ -75,6 +90,14 @@ export class CleanupService {
       }
       throw err;
     }
+
+    await this.audit?.record({
+      actorId: auth.user.id,
+      action: 'cleanup_report.submit',
+      targetType: 'CleanupReport',
+      targetId: created.id,
+      requestId,
+    });
 
     return toCleanupReportDto(created);
   }
@@ -136,11 +159,16 @@ export class CleanupService {
       where: status ? { status } : {},
       include: { media: true },
       orderBy: { createdAt: 'asc' },
+      take: 200,
     });
     return { reports: rows.map(toCleanupReportDto) };
   }
 
-  async adminVerify(id: string): Promise<CleanupReportDto> {
+  async adminVerify(
+    id: string,
+    auth?: AuthContext,
+    requestId?: string,
+  ): Promise<CleanupReportDto> {
     const updated = await this.prisma.$transaction(async (tx) => {
       const res = await tx.cleanupReport.updateMany({
         where: { id, status: 'SUBMITTED' },
@@ -170,10 +198,22 @@ export class CleanupService {
       return report;
     });
 
+    await this.audit?.record({
+      actorId: auth?.user.id,
+      action: 'cleanup_report.verify',
+      targetType: 'CleanupReport',
+      targetId: updated.id,
+      requestId,
+    });
+
     return toCleanupReportDto(updated);
   }
 
-  async adminReject(id: string): Promise<CleanupReportDto> {
+  async adminReject(
+    id: string,
+    auth?: AuthContext,
+    requestId?: string,
+  ): Promise<CleanupReportDto> {
     const res = await this.prisma.cleanupReport.updateMany({
       where: { id, status: 'SUBMITTED' },
       data: { status: 'REJECTED' },
@@ -198,6 +238,13 @@ export class CleanupService {
     const updated = await this.prisma.cleanupReport.findUniqueOrThrow({
       where: { id },
       include: { media: true },
+    });
+    await this.audit?.record({
+      actorId: auth?.user.id,
+      action: 'cleanup_report.reject',
+      targetType: 'CleanupReport',
+      targetId: updated.id,
+      requestId,
     });
     return toCleanupReportDto(updated);
   }

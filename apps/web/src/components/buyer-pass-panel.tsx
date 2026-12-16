@@ -16,6 +16,7 @@ import {
 import { formatDate, formatVnd } from "@/lib/format";
 
 const PENDING_PAYMENT_KEY = "greencity.pendingSubscriptionPaymentId";
+const PENDING_PAYMENT_OWNER_KEY = "greencity.pendingSubscriptionPaymentOwner";
 const PENDING_CHECKOUT_KEY = "greencity.pendingSubscriptionCheckoutKey";
 
 const POLL_INTERVAL_MS = 2_000;
@@ -61,9 +62,18 @@ function readPendingPaymentId(): string | null {
   }
 }
 
+function readPendingPaymentOwner(): string | null {
+  try {
+    return window.sessionStorage.getItem(PENDING_PAYMENT_OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
 function clearPendingPaymentId(): void {
   try {
     window.sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+    window.sessionStorage.removeItem(PENDING_PAYMENT_OWNER_KEY);
   } catch {
     /* storage unavailable */
   }
@@ -117,6 +127,12 @@ export function BuyerPassPanel({
     if (authStatus !== "authenticated") return;
     const paymentId = readPendingPaymentId();
     if (!paymentId) {
+      setPoll({ kind: "idle" });
+      return;
+    }
+    const paymentOwner = readPendingPaymentOwner();
+    if (paymentOwner !== null && paymentOwner !== user?.id) {
+      clearPendingPaymentId();
       setPoll({ kind: "idle" });
       return;
     }
@@ -182,6 +198,7 @@ export function BuyerPassPanel({
     };
   }, [
     authStatus,
+    user?.id,
     clearSessionAndRedirect,
     onSubscriptionChange,
     pollRun,
@@ -214,14 +231,33 @@ export function BuyerPassPanel({
       return;
     }
 
+    let targetUrl: URL | null = null;
+    try {
+      const parsed = new URL(result.data.payUrl);
+      if (
+        parsed.protocol === "https:" ||
+        parsed.origin === window.location.origin
+      ) {
+        targetUrl = parsed;
+      }
+    } catch {
+      targetUrl = null;
+    }
+    if (!targetUrl) {
+      setCheckoutError(tSub("paymentErrors.generic"));
+      setStarting(false);
+      return;
+    }
+
     try {
       window.sessionStorage.setItem(PENDING_PAYMENT_KEY, result.data.paymentId);
+      window.sessionStorage.setItem(PENDING_PAYMENT_OWNER_KEY, user.id);
     } catch {
       /* storage unavailable */
     }
     clearPendingCheckoutKey(user.id);
     checkoutKeyRef.current = null;
-    window.location.assign(result.data.payUrl);
+    window.location.assign(targetUrl.toString());
   }, [starting, user, clearSessionAndRedirect, tSub]);
 
   const active = load.kind === "ready" && load.state.eligible;

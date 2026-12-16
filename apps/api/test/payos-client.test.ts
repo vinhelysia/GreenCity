@@ -165,6 +165,17 @@ describe('payos canonicalisation rules', () => {
   it('does not percent-encode spaces or Vietnamese text', () => {
     expect(canonicalizeData({ a: 'Thành công 1' })).toBe('a=Thành công 1');
   });
+
+  it('handles null elements inside arrays without throwing', () => {
+    expect(canonicalizeData({ x: [null] })).toBe('x=[null]');
+  });
+
+  it('does not allow __proto__ keys to pollute prototypes', () => {
+    expect(canonicalizeData({ ['__proto__']: { polluted: true } })).toBe(
+      '__proto__=[object Object]',
+    );
+    expect(({} as { polluted?: unknown }).polluted).toBeUndefined();
+  });
 });
 
 describe('payos signature verification hardening', () => {

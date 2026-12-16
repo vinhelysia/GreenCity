@@ -1,11 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req, Res } from '@nestjs/common';
 import {
   CreateCleanupReportSchema,
   RecentItemsQuerySchema,
   type CreateCleanupReport,
   type RecentItemsQuery,
 } from '@greencity/shared';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { getRequestId } from '../common/request-id';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { Public } from '../authz/authenticated.guard';
 import { CurrentUser } from '../authz/current-user.decorator';
@@ -21,8 +22,9 @@ export class CleanupController {
     @CurrentUser() auth: AuthContext,
     @Body(new ZodValidationPipe(CreateCleanupReportSchema))
     body: CreateCleanupReport,
+    @Req() req: Request,
   ) {
-    return this.cleanupService.submit(auth, body);
+    return this.cleanupService.submit(auth, body, getRequestId(req));
   }
 
   @Get('mine')

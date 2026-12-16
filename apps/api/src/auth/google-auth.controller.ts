@@ -6,6 +6,7 @@ import { Public } from '../authz/authenticated.guard';
 import { CurrentUser } from '../authz/current-user.decorator';
 import type { AuthContext } from '../authz/auth-context';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { resolveClientIp } from '../common/client-ip';
 import { getRequestId } from '../common/request-id';
 import { loadEnv } from '../config/env';
 import { setSessionCookie } from './cookie';
@@ -61,25 +62,39 @@ export class GoogleAuthController {
     res.setHeader('Referrer-Policy', 'no-referrer');
     let returnTo = '/tai-khoan';
     let linking = false;
+    const clearGoogleCookie = () =>
+      res.clearCookie(GOOGLE_COOKIE, {
+        httpOnly: true,
+        secure: loadEnv().NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
     try {
       const attempt = await this.google.consume(query.state, req.cookies?.[GOOGLE_COOKIE]);
-      res.clearCookie(GOOGLE_COOKIE, { httpOnly: true, secure: loadEnv().NODE_ENV === 'production', sameSite: 'lax', path: '/' });
+      clearGoogleCookie();
       returnTo = attempt.returnTo;
       linking = Boolean(attempt.sessionId);
       if (query.error !== undefined) throw new Error('Google authorization declined');
       const identity = await this.google.verify(query.code, attempt.codeVerifier, attempt.nonce);
       const result = await this.google.finish(identity, attempt.sessionId, req.cookies?.[loadEnv().SESSION_COOKIE_NAME], {
-        userAgent: req.header('user-agent'), ipAddress: req.ip, requestId: getRequestId(req),
+        userAgent: req.header('user-agent'), ipAddress: resolveClientIp(req), requestId: getRequestId(req),
       });
       setSessionCookie(res, result.rawToken);
       return res.redirect(303, `${this.google.webURL()}${returnTo}${linking ? '?googleLinked=1' : ''}`);
     } catch (err) {
+      clearGoogleCookie();
       // Provider/DB errors never appear in callback URLs, page content or logs.
       const error = err instanceof ConflictException ? 'link_required' : 'failed';
       const english = returnTo.startsWith('/en');
       const destination = linking ? (english ? '/en/account' : '/tai-khoan') : (english ? '/en/login' : '/dang-nhap');
       const params = new URLSearchParams({ googleError: error });
-      return res.redirect(303, `${this.google.webURL()}${destination}?${params}`);
+      let webOrigin = 'http://localhost:3000';
+      try {
+        webOrigin = this.google.webURL();
+      } catch {
+        // Fallback prevents a misconfigured PUBLIC_WEB_URL from turning callback error redirects into 500s.
+      }
+      return res.redirect(303, `${webOrigin}${destination}?${params}`);
     }
   }
 }

@@ -15,6 +15,7 @@ import {
 } from '@greencity/shared';
 import type { Request, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { resolveClientIp } from '../common/client-ip';
 import { getRequestId } from '../common/request-id';
 import { loadEnv } from '../config/env';
 import { Body } from '@nestjs/common';
@@ -45,7 +46,7 @@ export class AuthController {
   ) {
     const result = await this.auth.register(body, {
       userAgent: req.header('user-agent') ?? undefined,
-      ipAddress: req.ip,
+      ipAddress: resolveClientIp(req),
       requestId: getRequestId(req),
     });
     setSessionCookie(res, result.rawToken);
@@ -63,7 +64,7 @@ export class AuthController {
   ) {
     const result = await this.auth.login(body, {
       userAgent: req.header('user-agent') ?? undefined,
-      ipAddress: req.ip,
+      ipAddress: resolveClientIp(req),
       requestId: getRequestId(req),
     });
     setSessionCookie(res, result.rawToken);

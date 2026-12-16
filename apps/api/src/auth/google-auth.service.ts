@@ -31,7 +31,15 @@ export class GoogleAuthService {
 
   configured(): boolean {
     const env = loadEnv();
-    return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.PUBLIC_WEB_URL);
+    if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET || !env.PUBLIC_WEB_URL) {
+      return false;
+    }
+    try {
+      this.webURL();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private client(): OAuth2Client {

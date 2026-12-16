@@ -47,6 +47,12 @@ export class SessionService {
       },
     });
 
+    await this.prisma.session
+      .deleteMany({
+        where: { userId: input.userId, expiresAt: { lte: new Date() } },
+      })
+      .catch(() => undefined);
+
     return { rawToken, session };
   }
 

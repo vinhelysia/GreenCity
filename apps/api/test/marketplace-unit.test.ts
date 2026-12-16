@@ -12,6 +12,7 @@ import { resolveDemoPassword } from '../prisma/seed-password';
 describe('marketplace unit', () => {
   it('allows the demo password only for a loopback database', () => {
     expect(resolveDemoPassword('postgresql://localhost/greencity')).toBe('GreenCity-Demo-2026');
+    expect(resolveDemoPassword('postgresql://[::1]:5432/greencity')).toBe('GreenCity-Demo-2026');
     expect(() => resolveDemoPassword('postgresql://db.example/greencity')).toThrow('DEMO_PASSWORD is required');
     expect(resolveDemoPassword('postgresql://db.example/greencity', 'secret')).toBe('secret');
   });

@@ -773,7 +773,7 @@ export const ReverseGeocodeResultSchema = z.object({
   ward: z.string().nullable(),
   district: z.string().nullable(),
   city: z.string().nullable(),
-  /** Google's one-line formatted address, for the free-text address field. */
+  /** Provider's one-line formatted address, for the free-text address field. */
   addressLine: z.string().nullable(),
 });
 export type ReverseGeocodeResult = z.infer<typeof ReverseGeocodeResultSchema>;

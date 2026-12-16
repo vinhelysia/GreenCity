@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -124,6 +125,19 @@ function SubmitCleanupReportForm({
     | { status: "done"; mediaAssetId: string; previewUrl: string }
     | { status: "error"; message: string }
   >({ status: "idle" });
+  const previewUrlRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const [coords, setCoords] = useState<Coords | null>(null);
   // Controlled so reverse geocoding can fill them, while the reporter stays
@@ -144,14 +158,24 @@ function SubmitCleanupReportForm({
   async function onPhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     const previewUrl = URL.createObjectURL(file);
+    previewUrlRef.current = previewUrl;
     setPhotoState({ status: "uploading" });
     const result = checkAuthExpiry(
       await uploadMedia(file),
       clearSessionAndRedirect,
     );
+    if (!mountedRef.current || previewUrlRef.current !== previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      return;
+    }
     if (!result.ok) {
       URL.revokeObjectURL(previewUrl);
+      previewUrlRef.current = null;
       setPhotoState({
         status: "error",
         message: marketplaceErrorMessage(result.error, locale),
@@ -210,10 +234,11 @@ function SubmitCleanupReportForm({
     }
 
     setSubmitState("success");
-    setPhotoState((prev) => {
-      if (prev.status === "done") URL.revokeObjectURL(prev.previewUrl);
-      return { status: "idle" };
-    });
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPhotoState({ status: "idle" });
     form.reset();
     // form.reset() only clears uncontrolled inputs; these are React state.
     setCoords(null);

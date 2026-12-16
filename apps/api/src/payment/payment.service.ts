@@ -108,6 +108,13 @@ export class PaymentService {
     const { payment, created: isNew } =
       await this.findOrCreatePendingPayment(userId, idempotencyKey);
 
+    if (!isNew && payment.status === 'PAID') {
+      throw new ConflictException({
+        code: 'SUBSCRIPTION_ALREADY_ACTIVE',
+        message: 'Payment has already been completed',
+      });
+    }
+
     if (!isNew && payment.providerCheckoutUrl) {
       if (payment.status === 'FAILED') {
         throw paymentProviderRejected();
@@ -176,8 +183,8 @@ export class PaymentService {
           });
           if (recovered) return recovered;
         }
-        await this.prisma.subscriptionPayment.update({
-          where: { id: payment.id },
+        await this.prisma.subscriptionPayment.updateMany({
+          where: { id: payment.id, status: 'PENDING' },
           data: { status: 'FAILED' },
         });
       }

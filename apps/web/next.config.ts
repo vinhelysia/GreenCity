@@ -11,7 +11,7 @@ const worktreeRoot = path.join(fileURLToPath(new URL(".", import.meta.url)), "..
 // (web on Vercel, API on Render) sets API_PROXY_TARGET to the API's URL. This is
 // a build/server env var, NOT NEXT_PUBLIC — the browser still only ever sees the
 // same-origin /api/* path, so the same-origin contract holds in production.
-const apiProxyTarget = process.env.API_PROXY_TARGET ?? "http://localhost:3001";
+const apiProxyTarget = (process.env.API_PROXY_TARGET ?? "http://localhost:3001").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@greencity/shared"],

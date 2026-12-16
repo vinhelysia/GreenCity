@@ -491,7 +491,7 @@ describe('Phase 1 integration', () => {
     expect(deleteAttempt.status).toBe(404);
   });
 
-  it("rate limits by Render's first client IP and ignores appended spoofed hops", async () => {
+  it('rate limits by True-Client-IP or right-to-left X-Forwarded-For and ignores spoofed leftmost hops', async () => {
     const oldLimit = process.env.AUTH_LOGIN_RATE_LIMIT;
     const oldTrustProxy = process.env.TRUST_PROXY;
     process.env.AUTH_LOGIN_RATE_LIMIT = '2';
@@ -513,10 +513,8 @@ describe('Phase 1 integration', () => {
             await request(rateApp.getHttpServer())
               .post('/auth/register')
               .set('Origin', 'http://localhost:3000')
-              .set(
-                'X-Forwarded-For',
-                `203.0.113.10, 198.51.100.${i + 1}`,
-              )
+              .set('True-Client-IP', '203.0.113.10')
+              .set('X-Forwarded-For', `198.51.100.${i + 1}`)
               .send({})
           ).status,
         );
@@ -527,7 +525,7 @@ describe('Phase 1 integration', () => {
               .set('Origin', 'http://localhost:3000')
               .set(
                 'X-Forwarded-For',
-                `198.51.100.10, 203.0.113.${i + 1}`,
+                `198.51.100.${i + 1}, 203.0.113.10`,
               )
               .send({ email: email(`rate-${i}`), password: 'password-123' })
           ).status,

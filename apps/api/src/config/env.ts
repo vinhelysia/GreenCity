@@ -5,7 +5,7 @@ import { z } from 'zod';
  * an empty string and fail its own validator, so half-filled optional config
  * would block startup.
  */
-const blankAsUnset = <T extends z.ZodTypeAny>(schema: T) =>
+const blankAsUnset = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
 /**
@@ -16,15 +16,22 @@ const blankAsUnset = <T extends z.ZodTypeAny>(schema: T) =>
 const publicUrl = z.string().refine((v) => {
   try {
     const url = new URL(v);
-    return (
+    const schemeOk =
       url.protocol === 'https:' ||
       (url.protocol === 'http:' &&
-        (url.hostname === 'localhost' || url.hostname === '127.0.0.1'))
+        (url.hostname === 'localhost' || url.hostname === '127.0.0.1'));
+    return (
+      schemeOk &&
+      url.pathname === '/' &&
+      !url.search &&
+      !url.hash &&
+      !url.username &&
+      !url.password
     );
   } catch {
     return false;
   }
-}, 'must be an https:// URL (http:// allowed only for localhost / 127.0.0.1)');
+}, 'must be a bare https:// origin without path, query, hash, or credentials (http:// allowed only for localhost / 127.0.0.1)');
 
 /**
  * Process-env validation. Fails fast when DATABASE_URL is missing/invalid.
@@ -38,7 +45,7 @@ const EnvSchema = z.object({
   PORT: z.coerce.number().int().positive().optional(),
   DATABASE_URL: z
     .string({
-      required_error:
+      error:
         'DATABASE_URL is required (set in repository-root .env; see .env.example placeholders)',
     })
     .min(1, 'DATABASE_URL is required')
@@ -97,10 +104,10 @@ const EnvSchema = z.object({
   AUTH_LOGIN_RATE_LIMIT: z.coerce.number().int().positive().default(10),
   AUTH_LOGIN_RATE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   /**
-   * Trust Render's first X-Forwarded-For address for rate-limit identity.
-   * Disabled locally; this flag is not an Express numeric hop count.
+   * Number of trusted reverse-proxy hops appending to X-Forwarded-For (0 = ignore proxy headers).
+   * Resolved right-to-left in client-ip.ts after edge single-IP headers.
    */
-  TRUST_PROXY: z.coerce.number().int().min(0).max(1).default(0),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
   /**
    * payOS payment — every key is optional, so the API boots with none, some, or
    * all of them set. Completeness is the payment module's call, not startup's;

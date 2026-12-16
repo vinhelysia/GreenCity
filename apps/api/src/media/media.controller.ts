@@ -10,10 +10,12 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
 import { MEDIA_MAX_BYTES } from '@greencity/shared';
 import { getRequestId } from '../common/request-id';
+import { loadEnv } from '../config/env';
 import { CurrentUser } from '../authz/current-user.decorator';
 import type { AuthContext } from '../authz/auth-context';
 import { MediaService } from './media.service';
@@ -23,6 +25,12 @@ export class MediaController {
   constructor(private readonly media: MediaService) {}
 
   @Post('upload')
+  @Throttle({
+    default: {
+      limit: () => (loadEnv().NODE_ENV === 'test' ? 500 : 20),
+      ttl: 60_000,
+    },
+  })
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),

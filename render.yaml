@@ -52,8 +52,8 @@ services:
         value: "20"
       - key: NODE_ENV
         value: production
-      # Trust the first client IP that Render prepends to X-Forwarded-For.
-      # Later header values are untrusted and ignored by the rate-limit tracker.
+      # Trust edge single-IP headers (True-Client-IP / CF-Connecting-IP) and
+      # right-to-left X-Forwarded-For extraction for TRUST_PROXY hops.
       - key: TRUST_PROXY
         value: "1"
       # PORT is injected by Render; main.ts prefers it over API_PORT.
@@ -91,6 +91,13 @@ services:
         sync: false # this service's own public URL, e.g. https://greencity-api.onrender.com
       - key: PUBLIC_WEB_URL
         sync: false # the Vercel web origin — set after the web deploy
+      # Google sign-in (optional, backend only). Configure a Web application OAuth
+      # client with redirect URI <PUBLIC_WEB_URL>/api/auth/google/callback.
+      # Without all three settings Google buttons stay hidden; email/password still works.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false # secret — set in the Render dashboard, never commit
       # Reverse geocoding for the "Đóng góp" map pin uses OpenStreetMap
       # Nominatim — no key, no billing, so there is nothing to set here.
       # Chatwoot verified identity. Optional: unset leaves support chat

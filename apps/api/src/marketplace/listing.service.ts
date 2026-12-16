@@ -94,17 +94,34 @@ export class ListingService {
       take: pagination.limit + 1,
       include: {
         scrapRequest: { include: { category: true } },
-        reservations: { where: { status: 'RESERVED' }, take: 1, include: reservationInclude },
+        reservations: {
+          where: { status: { in: ['RESERVED', 'COMPLETED', 'CANCELLED'] } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 5,
+          include: reservationInclude,
+        },
       },
     });
     // No viewer: an admin is acting on the listing, not shopping for it.
     const page = rows.slice(0, pagination.limit);
     const next = rows.length > pagination.limit ? page.at(-1) : undefined;
     return {
-      listings: page.map((row) => ({
-        ...toListingDto(row, null),
-        reservation: row.reservations[0] ? toReservationDto(row.reservations[0], true) : null,
-      })),
+      listings: page.map((row) => {
+        const matchedReservation =
+          row.status === 'RESERVED'
+            ? (row.reservations.find((r) => r.status === 'RESERVED') ?? null)
+            : row.status === 'COMPLETED'
+              ? (row.reservations.find((r) => r.status === 'COMPLETED') ?? null)
+              : row.status === 'CANCELLED'
+                ? (row.reservations[0] ?? null)
+                : null;
+        return {
+          ...toListingDto(row, null),
+          reservation: matchedReservation
+            ? toReservationDto(matchedReservation, true)
+            : null,
+        };
+      }),
       ...(next
         ? {
             nextCursor: encodePaginationCursor({
@@ -236,6 +253,13 @@ export class ListingService {
 
   async adminSchedule(auth: AuthContext, id: string, body: ScheduleReservation, requestId?: string) {
     await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.reservation.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException({
+          code: 'RESERVATION_NOT_FOUND',
+          message: 'Reservation not found.',
+        });
+      }
       const updated = await tx.reservation.updateMany({
         where: { id, status: 'RESERVED' },
         data: { ...body, scheduledAt: new Date(body.scheduledAt), scheduledById: auth.user.id },

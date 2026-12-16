@@ -259,6 +259,20 @@ const MARKETPLACE_ERROR_MESSAGES = {
     CLEANUP_REPORT_NOT_PENDING: "Báo cáo không còn ở trạng thái chờ duyệt.",
     USER_NOT_FOUND: "Không có tài khoản nào dùng email này.",
     SUBSCRIPTION_ALREADY_ACTIVE: "Tài khoản này đang còn gói người mua hiệu lực.",
+    FILE_TOO_LARGE: "Ảnh quá lớn (tối đa 5 MB). Hãy chọn ảnh nhỏ hơn.",
+    INVALID_IMAGE_TYPE: "Định dạng ảnh không được hỗ trợ. Chỉ chấp nhận JPG, PNG hoặc WebP.",
+    MIME_MISMATCH: "Tệp tải lên không khớp định dạng ảnh hợp lệ (JPG, PNG hoặc WebP).",
+    IMAGE_TOO_LARGE: "Kích thước ảnh quá lớn (tối đa 4096×4096 px).",
+    ANIMATED_IMAGE_NOT_ALLOWED: "Không hỗ trợ ảnh động. Vui lòng chọn ảnh tĩnh.",
+    INVALID_IMAGE: "Không thể đọc tệp ảnh này. Vui lòng chọn ảnh hợp lệ khác.",
+    INVALID_UPLOAD: "Tệp tải lên không hợp lệ. Vui lòng thử lại.",
+    MISSING_FILE: "Vui lòng chọn một tệp ảnh để tải lên.",
+    VALIDATION_ERROR: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+    PHONE_TAKEN: "Số điện thoại này đã được đăng ký cho tài khoản khác.",
+    FORBIDDEN: "Bạn không có quyền thực hiện thao tác này.",
+    THROTTLER_EXCEPTION: "Quá nhiều yêu cầu. Vui lòng đợi một chút rồi thử lại.",
+    TOO_MANY_REQUESTS: "Quá nhiều yêu cầu. Vui lòng đợi một chút rồi thử lại.",
+    INVALID_JSON: "Dữ liệu gửi lên không hợp lệ. Vui lòng thử lại.",
   },
   en: {
     NETWORK_ERROR: "Unable to connect to the server. Check your network and try again.",
@@ -281,6 +295,20 @@ const MARKETPLACE_ERROR_MESSAGES = {
     CLEANUP_REPORT_NOT_PENDING: "This report is no longer awaiting review.",
     USER_NOT_FOUND: "No account uses that email address.",
     SUBSCRIPTION_ALREADY_ACTIVE: "That account already holds an active Buyer Pass.",
+    FILE_TOO_LARGE: "Image file is too large (max 5 MB). Please choose a smaller file.",
+    INVALID_IMAGE_TYPE: "Unsupported image format. Only JPG, PNG, or WebP images are allowed.",
+    MIME_MISMATCH: "Uploaded file does not match a valid image format (JPG, PNG, or WebP).",
+    IMAGE_TOO_LARGE: "Image dimensions are too large (max 4096×4096 px).",
+    ANIMATED_IMAGE_NOT_ALLOWED: "Animated images are not allowed. Please choose a static image.",
+    INVALID_IMAGE: "This image file could not be read. Please choose another valid image.",
+    INVALID_UPLOAD: "Invalid file upload. Please try again.",
+    MISSING_FILE: "Please select an image file to upload.",
+    VALIDATION_ERROR: "Invalid input. Please check the form and try again.",
+    PHONE_TAKEN: "This phone number is already registered to another account.",
+    FORBIDDEN: "You do not have permission to perform this action.",
+    THROTTLER_EXCEPTION: "Too many requests. Please wait a moment and try again.",
+    TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
+    INVALID_JSON: "Invalid request payload. Please try again.",
   },
 } as const;
 
@@ -382,7 +410,7 @@ export async function fetchMyScrapRequests(options?: PaginationOptions): Promise
 export async function acceptScrapRequestQuote(
   id: string,
 ): Promise<ApiResult<unknown>> {
-  return apiFetch<unknown>(`/api/scrap-requests/${id}/accept`, {
+  return apiFetch<unknown>(`/api/scrap-requests/${encodeURIComponent(id)}/accept`, {
     method: "POST",
   });
 }
@@ -391,7 +419,7 @@ export async function acceptScrapRequestQuote(
 export async function rejectScrapRequestQuote(
   id: string,
 ): Promise<ApiResult<unknown>> {
-  return apiFetch<unknown>(`/api/scrap-requests/${id}/reject`, {
+  return apiFetch<unknown>(`/api/scrap-requests/${encodeURIComponent(id)}/reject`, {
     method: "POST",
   });
 }
@@ -516,7 +544,7 @@ export async function postAdminQuote(
   id: string,
   body: CreateQuoteRequest,
 ): Promise<ApiResult<unknown>> {
-  return apiFetch<unknown>(`/api/admin/scrap-requests/${id}/quote`, {
+  return apiFetch<unknown>(`/api/admin/scrap-requests/${encodeURIComponent(id)}/quote`, {
     method: "POST",
     body: JSON.stringify(body),
   });
@@ -551,8 +579,9 @@ export async function fetchChatwootIdentity(): Promise<
 // ─── Geocoding ───────────────────────────────────────────────────────────────
 
 /**
- * Pin → address components, resolved by our API rather than the browser: the
- * Google key is server-side only, so there is nothing here to steal.
+ * Pin → address components, resolved by our API via Nominatim rather than
+ * directly from the browser so the server can enforce the required User-Agent
+ * and rate-limit policy.
  */
 export async function reverseGeocode(
   latitude: number,
@@ -605,7 +634,7 @@ export async function fetchMyCleanupReports(
   return { ok: true, data: parsed.data, status: result.status };
 }
 
-/** GET /api/account/history â€” authenticated, bounded account-only snapshots. */
+/** GET /api/account/history — authenticated, bounded account-only snapshots. */
 export async function fetchAccountHistory(
   options?: RecentItemsOptions,
 ): Promise<ApiResult<AccountHistory>> {
@@ -688,7 +717,7 @@ export async function grantSubscription(
 export async function verifyCleanupReport(
   id: string,
 ): Promise<ApiResult<unknown>> {
-  return apiFetch<unknown>(`/api/admin/cleanup-reports/${id}/verify`, {
+  return apiFetch<unknown>(`/api/admin/cleanup-reports/${encodeURIComponent(id)}/verify`, {
     method: "POST",
   });
 }
@@ -696,7 +725,7 @@ export async function verifyCleanupReport(
 export async function rejectCleanupReport(
   id: string,
 ): Promise<ApiResult<unknown>> {
-  return apiFetch<unknown>(`/api/admin/cleanup-reports/${id}/reject`, {
+  return apiFetch<unknown>(`/api/admin/cleanup-reports/${encodeURIComponent(id)}/reject`, {
     method: "POST",
   });
 }

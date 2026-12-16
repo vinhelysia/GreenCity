@@ -36,6 +36,21 @@ export class SupabaseObjectStorage implements ObjectStorage {
         'Supabase storage requires SUPABASE_URL, SUPABASE_SERVICE_KEY, and SUPABASE_STORAGE_BUCKET',
       );
     }
+    let parsed: URL;
+    try {
+      parsed = new URL(config.url);
+    } catch {
+      throw new Error('SUPABASE_URL must be a valid URL');
+    }
+    const allowedProtocol =
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'));
+    if (!allowedProtocol) {
+      throw new Error(
+        'SUPABASE_URL must use https:// (http:// allowed only for localhost / 127.0.0.1)',
+      );
+    }
     this.base = config.url.replace(/\/+$/, '');
     this.serviceKey = config.serviceKey;
     this.bucket = config.bucket;
@@ -53,7 +68,7 @@ export class SupabaseObjectStorage implements ObjectStorage {
       throw new Error(`Invalid storage key: path traversal rejected (${key})`);
     }
     const encoded = key.split('/').map(encodeURIComponent).join('/');
-    return `${this.base}/storage/v1/object/${this.bucket}/${encoded}`;
+    return `${this.base}/storage/v1/object/${encodeURIComponent(this.bucket)}/${encoded}`;
   }
 
   private authHeaders(): Record<string, string> {
@@ -73,6 +88,7 @@ export class SupabaseObjectStorage implements ObjectStorage {
       // remain active while getObject consumes the response body as well.
       return await fetch(url, {
         ...init,
+        redirect: 'error',
         signal: AbortSignal.timeout(SUPABASE_REQUEST_TIMEOUT_MS),
       });
     } catch {

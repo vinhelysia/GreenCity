@@ -1,4 +1,7 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+} from '@nestjs/common';
 import {
   ALLOWED_IMAGE_MIME,
   MEDIA_MAX_BYTES,
@@ -30,6 +33,24 @@ const SHARP_OPTIONS = {
   failOn: 'error' as const,
   limitInputPixels: MEDIA_MAX_DIMENSION * MEDIA_MAX_DIMENSION,
 };
+
+const MAX_CONCURRENT_TRANSFORMS = 2;
+let activeTransforms = 0;
+const transformWaiters: Array<() => void> = [];
+
+async function withTransformSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (activeTransforms >= MAX_CONCURRENT_TRANSFORMS) {
+    await new Promise<void>((resolve) => transformWaiters.push(resolve));
+  }
+  activeTransforms += 1;
+  try {
+    return await fn();
+  } finally {
+    activeTransforms -= 1;
+    const next = transformWaiters.shift();
+    if (next) next();
+  }
+}
 
 export function extensionForMime(mime: string): string {
   return MIME_TO_EXT[mime] ?? 'bin';
@@ -93,53 +114,67 @@ export async function processImageUpload(
     });
   }
   try {
-    const meta = await sharp(raw, SHARP_OPTIONS).metadata();
-    const width = meta.width ?? 0;
-    const height = meta.height ?? 0;
-    if (width <= 0 || height <= 0) {
-      throw new BadRequestException({
-        code: 'INVALID_IMAGE',
-        message: 'Could not read image dimensions',
-      });
-    }
-    if (width > MEDIA_MAX_DIMENSION || height > MEDIA_MAX_DIMENSION) {
-      throw new BadRequestException({
-        code: 'IMAGE_TOO_LARGE',
-        message: `Image dimensions exceed ${MEDIA_MAX_DIMENSION}px`,
-      });
-    }
-    if ((meta.pages ?? 1) > 1) {
-      throw new BadRequestException({
-        code: 'ANIMATED_IMAGE_NOT_ALLOWED',
-        message: 'Animated images are not allowed',
-      });
-    }
+    return await withTransformSlot(async () => {
+      const meta = await sharp(raw, SHARP_OPTIONS).metadata();
+      const width = meta.width ?? 0;
+      const height = meta.height ?? 0;
+      if (width <= 0 || height <= 0) {
+        throw new BadRequestException({
+          code: 'INVALID_IMAGE',
+          message: 'Could not read image dimensions',
+        });
+      }
+      if (width > MEDIA_MAX_DIMENSION || height > MEDIA_MAX_DIMENSION) {
+        throw new BadRequestException({
+          code: 'IMAGE_TOO_LARGE',
+          message: `Image dimensions exceed ${MEDIA_MAX_DIMENSION}px`,
+        });
+      }
+      if ((meta.pages ?? 1) > 1) {
+        throw new BadRequestException({
+          code: 'ANIMATED_IMAGE_NOT_ALLOWED',
+          message: 'Animated images are not allowed',
+        });
+      }
 
-    let out: Buffer;
-    if (contentType === 'image/png') {
-      out = await sharp(raw, SHARP_OPTIONS).rotate().png().toBuffer();
-    } else if (contentType === 'image/webp') {
-      out = await sharp(raw, SHARP_OPTIONS)
-        .rotate()
-        .webp({ quality: 85 })
-        .toBuffer();
-    } else {
-      out = await sharp(raw, SHARP_OPTIONS)
-        .rotate()
-        .jpeg({ quality: 85, mozjpeg: true })
-        .toBuffer();
-    }
+      let out: Buffer;
+      if (contentType === 'image/png') {
+        out = await sharp(raw, SHARP_OPTIONS).rotate().png().toBuffer();
+      } else if (contentType === 'image/webp') {
+        out = await sharp(raw, SHARP_OPTIONS)
+          .rotate()
+          .webp({ quality: 85 })
+          .toBuffer();
+      } else {
+        out = await sharp(raw, SHARP_OPTIONS)
+          .rotate()
+          .jpeg({ quality: 85, mozjpeg: true })
+          .toBuffer();
+      }
 
-    const outMeta = await sharp(out).metadata();
-    return {
-      buffer: out,
-      contentType,
-      width: outMeta.width ?? width,
-      height: outMeta.height ?? height,
-      byteSize: out.length,
-    };
+      if (out.length > MEDIA_MAX_BYTES) {
+        throw new PayloadTooLargeException({
+          code: 'FILE_TOO_LARGE',
+          message: 'Uploaded file is too large',
+        });
+      }
+
+      const outMeta = await sharp(out).metadata();
+      return {
+        buffer: out,
+        contentType,
+        width: outMeta.width ?? width,
+        height: outMeta.height ?? height,
+        byteSize: out.length,
+      };
+    });
   } catch (error) {
-    if (error instanceof BadRequestException) throw error;
+    if (
+      error instanceof BadRequestException ||
+      error instanceof PayloadTooLargeException
+    ) {
+      throw error;
+    }
     throw new BadRequestException({
       code: 'INVALID_IMAGE',
       message: 'Image is corrupt or unsupported',

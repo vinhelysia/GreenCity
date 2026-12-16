@@ -35,11 +35,14 @@ export class AuthService {
     const passwordHash = await this.passwords.hash(input.password);
 
     // Ignore any client-supplied role/status if present on a looser body.
+    const normalizedPhone = input.phone
+      ? input.phone.trim().replace(/[\s-]+/g, '') || null
+      : null;
     const data = {
       email,
       passwordHash,
       displayName: input.displayName ?? null,
-      phone: input.phone?.trim() || null,
+      phone: normalizedPhone,
       roles: ['USER' as const],
       status: 'ACTIVE' as const,
     };
@@ -52,6 +55,16 @@ export class AuthService {
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2002'
       ) {
+        const target = err.meta?.target;
+        const isPhoneCollision = Array.isArray(target)
+          ? target.includes('phone')
+          : typeof target === 'string' && target.includes('phone');
+        if (isPhoneCollision) {
+          throw new ConflictException({
+            code: 'PHONE_TAKEN',
+            message: 'An account with this phone number already exists',
+          });
+        }
         throw new ConflictException({
           code: 'EMAIL_TAKEN',
           message: 'An account with this email already exists',

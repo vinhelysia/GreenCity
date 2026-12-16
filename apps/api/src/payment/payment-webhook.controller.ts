@@ -30,7 +30,7 @@ const PayosWebhookEnvelopeSchema = z.object({
   code: z.string(),
   desc: z.string().optional(),
   success: z.boolean().optional(),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
   signature: z.string().min(1),
 });
 
