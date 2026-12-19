@@ -57,6 +57,25 @@ test.describe("Desktop navigation", () => {
 test.describe("Mobile navigation", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("short screens can reach language links and resizing unlocks the page", async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.goto("/cho-online?sort=newest", { waitUntil: "networkidle" });
+    await menuToggle(page).click();
+    const language = mainNav(page).getByRole("link", { name: "Chuyển sang Tiếng Anh" });
+    await language.scrollIntoViewIfNeeded();
+    await expect(language).toBeInViewport();
+    await language.click();
+    await expect(page).toHaveURL(/\/en\/marketplace\?sort=newest$/);
+
+    await menuToggle(page).click();
+    await expect(page.locator("body")).toHaveCSS("overflow-y", "hidden");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(menuToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("body")).not.toHaveCSS("overflow-y", "hidden");
+    await page.setViewportSize({ width: 375, height: 667 });
+    await expect(menuToggle(page)).toHaveAttribute("aria-expanded", "false");
+  });
+
   test("menu opens, closes, Escape returns focus, route closes menu", async ({
     page,
   }) => {

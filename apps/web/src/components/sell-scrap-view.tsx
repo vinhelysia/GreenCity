@@ -11,7 +11,9 @@ import {
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
+  ALLOWED_IMAGE_MIME,
   CreateScrapRequestSchema,
+  MEDIA_MAX_BYTES,
   type ScrapCategory,
   type ScrapRequestDto,
   type ScrapRequestStatus,
@@ -19,7 +21,7 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { EcoBadge } from "@/components/eco-badge";
 import { EmptyState } from "@/components/empty-state";
-import { SignInRequired } from "@/components/sign-in-required";
+import { AuthEntryLink } from "@/components/auth-entry-link";
 import {
   acceptScrapRequestQuote,
   checkAuthExpiry,
@@ -67,17 +69,8 @@ function PriceBandTable({ categories }: { categories: ScrapCategory[] }) {
   const t = useTranslations("sellScrap");
   const tCommon = useTranslations("common");
 
-  if (categories.length === 0) {
-    return (
-      <EmptyState
-        testId="scrap-categories-empty"
-        title={t("priceTableTitle")}
-        description={t("priceTableDesc")}
-      />
-    );
-  }
   return (
-    <div className="min-w-0 overflow-x-auto rounded-md border border-edge">
+    <div className="min-w-0 overflow-x-auto rounded-xl border border-edge bg-card">
       <table className="w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-edge bg-paper-2">
@@ -93,7 +86,7 @@ function PriceBandTable({ categories }: { categories: ScrapCategory[] }) {
           {categories.map((category) => (
             <tr key={category.id} className="border-b border-rule last:border-0">
               <td className="px-3 py-2.5 text-ink">{formatCategoryName(category.name, locale)}</td>
-              <td className="px-3 py-2.5 text-muted">
+              <td className="px-3 py-2.5 text-muted tabular-nums">
                 {tCommon("priceRange", {
                   min: formatVnd(category.minPricePerKgVnd, locale),
                   max: formatVnd(category.maxPricePerKgVnd, locale),
@@ -117,84 +110,81 @@ export function SellScrapView() {
   >({ status: "loading" });
   const [refreshCounter, setRefreshCounter] = useState(0);
 
+  const [categoryRun, setCategoryRun] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const result = await fetchScrapCategories();
       if (cancelled) return;
-      if (!result.ok) {
-        setCategoryState({
-          status: "error",
-          message: marketplaceErrorMessage(result.error, locale),
-        });
-        return;
-      }
-      setCategoryState({ status: "ready", data: result.data.categories });
+      setCategoryState(result.ok
+        ? { status: "ready", data: result.data.categories.filter((category) => category.active) }
+        : { status: "error", message: marketplaceErrorMessage(result.error, locale) });
     })();
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, categoryRun]);
 
   return (
     <div className="min-w-0 space-y-8">
-      <section aria-labelledby="scrap-price-heading" className="min-w-0">
-        <h2
-          id="scrap-price-heading"
-          className="font-display text-xl font-semibold tracking-tight text-ink"
-        >
-          {t("priceTableTitle")}
-        </h2>
-        <div className="mt-4" role="status" aria-live="polite">
-          {categoryState.status === "loading" ? (
-            <div aria-hidden="true" className="flex flex-col gap-2">
-              <div className="skeleton h-10 w-full" />
-              <div className="skeleton h-10 w-full" />
-              <div className="skeleton h-10 w-full" />
-            </div>
-          ) : categoryState.status === "error" ? (
-            <p role="alert" className="text-sm leading-relaxed text-red-800">
-              {categoryState.message}
-            </p>
-          ) : (
-            <PriceBandTable categories={categoryState.data} />
-          )}
+      {categoryState.status === "loading" || authStatus === "loading" ? (
+        <p role="status" className="text-sm text-muted">{tCommon("loading")}</p>
+      ) : categoryState.status === "error" ? (
+        <div>
+          <p role="alert" className="text-sm text-red-800">{categoryState.message}</p>
+          <button
+            type="button"
+            className="mt-2 min-h-11 rounded-lg border border-edge bg-card px-4 text-sm font-semibold text-primary"
+            onClick={() => {
+              setCategoryState({ status: "loading" });
+              setCategoryRun((n) => n + 1);
+            }}
+          >
+            {tCommon("retry")}
+          </button>
         </div>
-      </section>
-
-      {authStatus === "loading" ? (
-        <p role="status" className="text-sm text-muted">
-          {tCommon("loading")}
-        </p>
-      ) : authStatus === "unauthenticated" ? (
-        <SignInRequired
-          testId="sell-scrap-login-required"
-          actionKey="actionSellScrap"
-        />
+      ) : categoryState.data.length === 0 ? (
+        <EmptyState testId="scrap-categories-empty" title={t("priceTableTitle")} description={t("priceTableDesc")} />
       ) : (
-        <>
+        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[1.2fr_1fr] lg:gap-10">
           <SubmitScrapRequestForm
-            categories={
-              categoryState.status === "ready" ? categoryState.data : []
-            }
+            key={authStatus}
+            authenticated={authStatus === "authenticated"}
+            categories={categoryState.data}
             clearSessionAndRedirect={clearSessionAndRedirect}
             onSubmitted={() => setRefreshCounter((n) => n + 1)}
           />
-          <MyScrapRequests
-            refreshKey={refreshCounter}
-            clearSessionAndRedirect={clearSessionAndRedirect}
-          />
-        </>
+          <section aria-labelledby="scrap-price-heading" className="min-w-0">
+            <h2 id="scrap-price-heading" className="mb-4 font-display text-xl font-bold tracking-tight text-ink">
+              {t("priceTableTitle")}
+            </h2>
+            <PriceBandTable categories={categoryState.data} />
+          </section>
+        </div>
+      )}
+      {authStatus === "authenticated" && (
+        <MyScrapRequests refreshKey={refreshCounter} clearSessionAndRedirect={clearSessionAndRedirect} />
       )}
     </div>
   );
 }
 
+// Mobile decimal keyboards may emit either separator, regardless of UI language.
+function parseWeight(text: string) {
+  const normalized = text.trim().replace(",", ".");
+  return /^(?:\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : NaN;
+}
+
+const ESTIMATE_KEY = "greencity.scrapEstimate";
+
 function SubmitScrapRequestForm({
+  authenticated,
   categories,
   clearSessionAndRedirect,
   onSubmitted,
 }: {
+  authenticated: boolean;
   categories: ScrapCategory[];
   clearSessionAndRedirect: () => void;
   onSubmitted: () => void;
@@ -202,6 +192,47 @@ function SubmitScrapRequestForm({
   const locale = useLocale();
   const t = useTranslations("sellScrap");
   const tVal = useTranslations("validation");
+  const tCommon = useTranslations("common");
+  const tAuth = useTranslations("auth");
+  const [selectedId, setSelectedId] = useState("");
+  const [weightText, setWeightText] = useState("");
+
+  // Carry only the two public calculator inputs across sign-in. The quote
+  // range always comes from the current price table, never from storage.
+  function rememberEstimate() {
+    try {
+      sessionStorage.setItem(ESTIMATE_KEY, JSON.stringify({ selectedId, weightText }));
+    } catch {
+      // Storage can be disabled. Keep the sign-in links usable.
+    }
+  }
+
+  useEffect(() => {
+    if (!authenticated) return;
+    try {
+      const saved = sessionStorage.getItem(ESTIMATE_KEY);
+      if (!saved) return;
+      sessionStorage.removeItem(ESTIMATE_KEY);
+      const estimate = JSON.parse(saved);
+      if (categories.some((item) => item.id === estimate?.selectedId)) {
+        setSelectedId(estimate.selectedId);
+      }
+      if (typeof estimate?.weightText === "string") setWeightText(estimate.weightText);
+    } catch {
+      // A missing or malformed estimate should leave an empty form.
+    }
+  }, [authenticated, categories]);
+
+  const category = categories.find((item) => item.id === selectedId);
+  const weight = parseWeight(weightText);
+  const validWeight = CreateScrapRequestSchema.shape.estimatedWeightKg.safeParse(weight).success;
+  const weightMessage = !weightText.trim()
+    ? tVal("required")
+    : !Number.isFinite(weight)
+      ? tVal("invalidNumber")
+      : weight <= 0
+        ? tVal("weightMin")
+        : tVal("numberMax", { max: 1000 });
 
   const categoryId = useId();
   const weightId = useId();
@@ -235,14 +266,31 @@ function SubmitScrapRequestForm({
     };
   }, []);
 
-  const activeCategories = categories.filter((c) => c.active);
+  const photoHelp = t("photoHelp", { size: MEDIA_MAX_BYTES / (1024 * 1024) });
 
   async function onPhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
       previewUrlRef.current = null;
+    }
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    setFieldErrors((errors) => ({ ...errors, mediaAssetId: "" }));
+    if (!file) {
+      setPhotoState({ status: "idle" });
+      return;
+    }
+    const invalidType = file.type && !ALLOWED_IMAGE_MIME.some((mime) => mime === file.type);
+    if (invalidType || file.size > MEDIA_MAX_BYTES) {
+      input.value = "";
+      setPhotoState({
+        status: "error",
+        message: marketplaceErrorMessage({
+          code: invalidType ? "INVALID_IMAGE_TYPE" : "FILE_TOO_LARGE",
+          message: photoHelp,
+        }, locale),
+      });
+      return;
     }
     const previewUrl = URL.createObjectURL(file);
     previewUrlRef.current = previewUrl;
@@ -256,6 +304,8 @@ function SubmitScrapRequestForm({
       return;
     }
     if (!result.ok) {
+      // Let a retry of the same file fire another change event.
+      input.value = "";
       URL.revokeObjectURL(previewUrl);
       previewUrlRef.current = null;
       setPhotoState({
@@ -269,6 +319,7 @@ function SubmitScrapRequestForm({
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!authenticated || submitState === "submitting" || photoState.status === "uploading") return;
     setServerError(null);
     setFieldErrors({});
 
@@ -276,8 +327,8 @@ function SubmitScrapRequestForm({
     const fd = new FormData(form);
     const noteRaw = String(fd.get("note") ?? "").trim();
     const raw = {
-      categoryId: String(fd.get("categoryId") ?? ""),
-      estimatedWeightKg: Number(fd.get("estimatedWeightKg")),
+      categoryId: selectedId,
+      estimatedWeightKg: weight,
       mediaAssetId: photoState.status === "done" ? photoState.mediaAssetId : "",
       ...(noteRaw ? { note: noteRaw } : {}),
     };
@@ -289,13 +340,15 @@ function SubmitScrapRequestForm({
       for (const [key, msg] of Object.entries(flat)) {
         if (key === "categoryId") localized[key] = tVal("selectCategory");
         else if (key === "estimatedWeightKg")
-          localized[key] = tVal("weightMin");
+          localized[key] = weightMessage;
         else if (key === "mediaAssetId")
           localized[key] = tVal("required");
-        else if (key === "note") localized[key] = "Max 500 characters.";
+        else if (key === "note") localized[key] = tVal("maxLength", { max: 500 });
         else localized[key] = msg;
       }
       setFieldErrors(localized);
+      const firstInvalid = form.elements.namedItem(Object.keys(localized)[0] ?? "");
+      if (firstInvalid instanceof HTMLElement) firstInvalid.focus();
       return;
     }
 
@@ -316,162 +369,219 @@ function SubmitScrapRequestForm({
       previewUrlRef.current = null;
     }
     setPhotoState({ status: "idle" });
+    setSelectedId("");
+    setWeightText("");
     form.reset();
     onSubmitted();
   }
 
   const categoryError = fieldErrors.categoryId;
-  const weightError = fieldErrors.estimatedWeightKg;
+  const weightError = fieldErrors.estimatedWeightKg || (weightText && !validWeight ? weightMessage : "");
+  const photoError = photoState.status === "error" ? photoState.message : fieldErrors.mediaAssetId;
   const noteError = fieldErrors.note;
 
   return (
-    <section aria-labelledby="sell-form-heading" className="min-w-0">
-      <h2
-        id="sell-form-heading"
-        className="font-display text-xl font-semibold tracking-tight text-ink"
-      >
-        {t("submitFormTitle")}
-      </h2>
+    <section aria-labelledby="sell-form-heading" className="min-w-0 rounded-2xl border border-edge bg-card p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="sell-form-heading" className="font-display text-xl font-bold tracking-tight text-ink">
+          {authenticated ? t("submitFormTitle") : t("estimateLabel")}
+        </h2>
+        {authenticated && (
+          <a href="#my-requests-heading" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">
+            {t("viewHistory")}
+          </a>
+        )}
+      </div>
       <form
-        className="mt-4 flex max-w-md min-w-0 flex-col gap-5"
+        className="mt-4 flex min-w-0 flex-col gap-4"
         onSubmit={onSubmit}
+        onChange={() => {
+          if (submitState === "success") setSubmitState("idle");
+          setServerError(null);
+        }}
         noValidate
-        aria-describedby={statusId}
+        aria-describedby={authenticated ? statusId : undefined}
       >
-        <div>
-          <label htmlFor={categoryId} className="block text-sm font-medium text-ink">
-            {t("categoryLabel")}
-          </label>
-          <select
-            id={categoryId}
-            name="categoryId"
-            required
-            disabled={submitState === "submitting" || activeCategories.length === 0}
-            aria-invalid={categoryError ? true : undefined}
-            aria-describedby={categoryError ? `${categoryId}-error` : undefined}
-            className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
-            defaultValue=""
-          >
-            <option value="" disabled>
-              {t("selectCategory")}
-            </option>
-            {activeCategories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {formatCategoryName(category.name, locale)} ({formatVnd(category.minPricePerKgVnd, locale)}–
-                {formatVnd(category.maxPricePerKgVnd, locale)}/kg)
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor={categoryId} className="block text-sm font-medium text-ink">
+              {t("categoryLabel")}
+            </label>
+            <select
+              id={categoryId}
+              name="categoryId"
+              required
+              disabled={submitState === "submitting"}
+              value={selectedId}
+              onChange={(event) => {
+                setSelectedId(event.target.value);
+                setFieldErrors((errors) => ({ ...errors, categoryId: "" }));
+              }}
+              aria-invalid={categoryError ? true : undefined}
+              aria-describedby={categoryError ? `${categoryId}-error` : undefined}
+              className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
+            >
+              <option value="" disabled>
+                {t("selectCategory")}
               </option>
-            ))}
-          </select>
-          {categoryError ? (
-            <p id={`${categoryId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
-              {categoryError}
-            </p>
-          ) : null}
-        </div>
-
-        <div>
-          <label htmlFor={weightId} className="block text-sm font-medium text-ink">
-            {t("weightLabel")}
-          </label>
-          <input
-            id={weightId}
-            name="estimatedWeightKg"
-            type="number"
-            inputMode="decimal"
-            min={0.1}
-            max={1000}
-            step="any"
-            required
-            disabled={submitState === "submitting"}
-            aria-invalid={weightError ? true : undefined}
-            aria-describedby={weightError ? `${weightId}-error` : undefined}
-            placeholder={t("weightPlaceholder")}
-            className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
-          />
-          {weightError ? (
-            <p id={`${weightId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
-              {weightError}
-            </p>
-          ) : null}
-        </div>
-
-        <div>
-          <label htmlFor={photoId} className="block text-sm font-medium text-ink">
-            {locale === "en" ? "Photo of Material (Required)" : "Ảnh phế liệu (một ảnh)"}
-          </label>
-          <input
-            id={photoId}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            required
-            disabled={submitState === "submitting" || photoState.status === "uploading"}
-            onChange={(event) => void onPhotoChange(event)}
-            className="mt-1.5 block w-full min-w-0 text-sm text-ink file:mr-3 file:min-h-11 file:rounded-md file:border file:border-edge file:bg-paper file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
-          />
-          <div role="status" className="mt-2 text-sm text-muted">
-            {photoState.status === "uploading" ? (locale === "en" ? "Uploading image..." : "Đang tải ảnh lên…") : null}
-            {photoState.status === "error" ? (
-              <span role="alert" className="text-red-800">
-                {photoState.message}
-              </span>
-            ) : null}
-            {photoState.status === "done" ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={photoState.previewUrl}
-                alt={t("selectedPhotoAlt")}
-                className="mt-1 h-24 w-24 rounded-md border border-edge object-cover"
-              />
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {formatCategoryName(category.name, locale)}
+                </option>
+              ))}
+            </select>
+            {categoryError ? (
+              <p id={`${categoryId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
+                {categoryError}
+              </p>
             ) : null}
           </div>
-          {fieldErrors.mediaAssetId ? (
-            <p className="mt-1.5 text-sm text-red-800" role="alert">
-              {fieldErrors.mediaAssetId}
-            </p>
-          ) : null}
+
+          <div>
+            <label htmlFor={weightId} className="block text-sm font-medium text-ink">
+              {t("weightLabel")}
+            </label>
+            <input
+              id={weightId}
+              name="estimatedWeightKg"
+              type="text"
+              inputMode="decimal"
+              value={weightText}
+              onChange={(event) => {
+                setWeightText(event.target.value);
+                setFieldErrors((errors) => ({ ...errors, estimatedWeightKg: "" }));
+              }}
+              required
+              disabled={submitState === "submitting"}
+              aria-invalid={weightError ? true : undefined}
+              aria-describedby={weightError ? `${weightId}-error` : undefined}
+              placeholder={t("weightPlaceholder")}
+              className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
+            />
+            {weightError ? (
+              <p id={`${weightId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
+                {weightError}
+              </p>
+            ) : null}
+          </div>
+
         </div>
-
-        <div>
-          <label htmlFor={noteId} className="block text-sm font-medium text-ink">
-            {t("notesLabel")}
-          </label>
-          <textarea
-            id={noteId}
-            name="note"
-            maxLength={500}
-            rows={3}
-            disabled={submitState === "submitting"}
-            aria-invalid={noteError ? true : undefined}
-            aria-describedby={noteError ? `${noteId}-error` : undefined}
-            placeholder={t("notesPlaceholder")}
-            className="mt-1.5 w-full min-w-0 rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
-          />
-          {noteError ? (
-            <p id={`${noteId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
-              {noteError}
-            </p>
-          ) : null}
+        <div aria-live="polite" aria-atomic="true" className="empty:hidden">
+          {category && (
+            <div className="rounded-lg bg-mint-surface p-3 text-sm text-muted">
+              <p>{tCommon("priceRange", {
+                min: formatVnd(category.minPricePerKgVnd, locale),
+                max: formatVnd(category.maxPricePerKgVnd, locale),
+              })}</p>
+              {validWeight && (
+                <>
+                  <p className="mt-1 font-medium text-primary">{t("estimateLabel")}</p>
+                  <output className="block font-display text-xl font-bold tabular-nums text-primary">
+                    {formatVnd(Math.round(category.minPricePerKgVnd * weight), locale)}
+                    {" – "}
+                    {formatVnd(Math.round(category.maxPricePerKgVnd * weight), locale)}
+                  </output>
+                  <p className="mt-1 text-xs leading-relaxed">{t("estimateHint")}</p>
+                </>
+              )}
+            </div>
+          )}
         </div>
+        {!authenticated ? (
+          <div data-testid="sell-scrap-login-required" className="flex flex-col items-center gap-1">
+            <AuthEntryLink
+              href="/dang-nhap"
+              onClick={rememberEstimate}
+              className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-primary px-3 py-3 text-center text-sm font-semibold text-white hover:bg-primary-hover"
+            >
+              {t("signInForQuote")}
+            </AuthEntryLink>
+            <AuthEntryLink
+              href="/dang-ky"
+              onClick={rememberEstimate}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {tAuth("createNewAccount")}
+            </AuthEntryLink>
+          </div>
+        ) : (
+          <>
+            <div>
+              <label htmlFor={photoId} className="block text-sm font-medium text-ink">
+                {t("photoLabel")}
+              </label>
+              <input
+                id={photoId}
+                name="mediaAssetId"
+                type="file"
+                accept={ALLOWED_IMAGE_MIME.join(",")}
+                aria-invalid={photoError ? true : undefined}
+                aria-describedby={`${photoId}-help${photoError ? ` ${photoId}-error` : ""}`}
+                required
+                disabled={submitState === "submitting" || photoState.status === "uploading"}
+                onChange={(event) => void onPhotoChange(event)}
+                className="mt-1.5 block w-full min-w-0 text-sm text-ink file:mr-3 file:min-h-11 file:rounded-md file:border file:border-edge file:bg-paper file:px-3 file:py-2 file:text-sm file:font-medium file:text-ink"
+              />
+              <p id={`${photoId}-help`} className="mt-1.5 text-xs text-muted">{photoHelp}</p>
+              <div role="status" className="mt-2 text-sm text-muted">
+                {photoState.status === "uploading" ? t("uploading") : null}
+                {photoState.status === "done" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={photoState.previewUrl}
+                    alt={t("selectedPhotoAlt")}
+                    className="mt-1 h-24 w-24 rounded-md border border-edge object-cover"
+                  />
+                ) : null}
+              </div>
+              {photoError ? (
+                <p id={`${photoId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
+                  {photoError}
+                </p>
+              ) : null}
+            </div>
 
-        <button
-          type="submit"
-          disabled={submitState === "submitting" || photoState.status === "uploading"}
-          className="inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-paper transition-opacity duration-quick ease-out hover:opacity-90 disabled:opacity-60"
-        >
-          {submitState === "submitting" ? t("submitting") : t("submitButton")}
-        </button>
+            <div>
+              <label htmlFor={noteId} className="block text-sm font-medium text-ink">
+                {t("notesLabel")}
+              </label>
+              <textarea
+                id={noteId}
+                name="note"
+                maxLength={500}
+                rows={2}
+                disabled={submitState === "submitting"}
+                aria-invalid={noteError ? true : undefined}
+                aria-describedby={noteError ? `${noteId}-error` : undefined}
+                placeholder={t("notesPlaceholder")}
+                className="mt-1.5 w-full min-w-0 rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
+              />
+              {noteError ? (
+                <p id={`${noteId}-error`} className="mt-1.5 text-sm text-red-800" role="alert">
+                  {noteError}
+                </p>
+              ) : null}
+            </div>
 
-        {serverError ? (
-          <p role="alert" className="text-sm leading-relaxed text-red-800">
-            {serverError}
-          </p>
-        ) : null}
+            <button
+              type="submit"
+              disabled={submitState === "submitting" || photoState.status === "uploading"}
+              className="min-h-12 w-full rounded-lg bg-primary px-4 py-2.5 text-base font-semibold text-white hover:bg-primary-hover disabled:opacity-60"
+            >
+              {submitState === "submitting" ? t("submitting") : t("submitButton")}
+            </button>
 
-        <p id={statusId} role="status" className="text-sm leading-relaxed text-muted">
-          {submitState === "success"
-            ? (locale === "en" ? "Request submitted successfully. See history below." : "Đã gửi yêu cầu. Xem trong danh sách bên dưới.")
-            : null}
-        </p>
+            {serverError ? (
+              <p role="alert" className="text-sm leading-relaxed text-red-800">
+                {serverError}
+              </p>
+            ) : null}
+
+            <p id={statusId} role="status" className="text-sm font-medium leading-relaxed text-primary empty:hidden">
+              {submitState === "success" ? t("submitted") : null}
+            </p>
+          </>
+        )}
       </form>
     </section>
   );
@@ -602,6 +712,7 @@ function MyScrapRequests({
     <section aria-labelledby="my-requests-heading" className="min-w-0">
       <h2
         id="my-requests-heading"
+        tabIndex={-1}
         className="font-display text-xl font-semibold tracking-tight text-ink"
       >
         {t("myRequestsTitle")}
@@ -644,7 +755,7 @@ function MyScrapRequests({
                         {request.estimatedWeightKg}kg
                       </p>
                       {request.note ? (
-                        <p className="mt-1 text-sm text-muted">{request.note}</p>
+                        <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{request.note}</p>
                       ) : null}
                     </div>
                   </div>

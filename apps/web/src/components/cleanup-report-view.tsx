@@ -109,7 +109,6 @@ function SubmitCleanupReportForm({
   const photoId = useId();
   const addressId = useId();
   const wardId = useId();
-  const districtId = useId();
   const cityId = useId();
   const statusId = useId();
 
@@ -143,15 +142,16 @@ function SubmitCleanupReportForm({
   // Controlled so reverse geocoding can fill them, while the reporter stays
   // free to correct anything it gets wrong.
   const [addressLine, setAddressLine] = useState("");
+  // No district field: the 2025 administrative reform removed the district
+  // tier, so an address is ward/commune + city only. The API still accepts an
+  // optional district for older reports; the form just never sends one.
   const [ward, setWard] = useState("");
-  const [district, setDistrict] = useState("");
   const [city, setCity] = useState("");
 
   const onAddressResolved = useCallback((result: ReverseGeocodeResult) => {
     // Only fill blanks: a lookup must never overwrite what someone typed.
     if (result.addressLine) setAddressLine((v) => v || result.addressLine!);
     if (result.ward) setWard((v) => v || result.ward!);
-    if (result.district) setDistrict((v) => v || result.district!);
     if (result.city) setCity((v) => v || result.city!);
   }, []);
 
@@ -199,7 +199,6 @@ function SubmitCleanupReportForm({
       mediaAssetId: photoState.status === "done" ? photoState.mediaAssetId : "",
       ...(addressLine.trim() ? { addressLine: addressLine.trim() } : {}),
       ...(ward.trim() ? { ward: ward.trim() } : {}),
-      ...(district.trim() ? { district: district.trim() } : {}),
       ...(city.trim() ? { city: city.trim() } : {}),
       // Both or neither — the schema and a DB CHECK both enforce it.
       ...(coords
@@ -244,7 +243,6 @@ function SubmitCleanupReportForm({
     setCoords(null);
     setAddressLine("");
     setWard("");
-    setDistrict("");
     setCity("");
     onSubmitted();
   }
@@ -366,13 +364,13 @@ function SubmitCleanupReportForm({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor={wardId}
               className="block text-sm font-medium text-ink"
             >
-              {locale === "en" ? "Ward" : "Phường"}
+              {locale === "en" ? "Ward / commune" : "Phường / Xã"}
             </label>
             <input
               id={wardId}
@@ -381,25 +379,6 @@ function SubmitCleanupReportForm({
               maxLength={120}
               value={ward}
               onChange={(e) => setWard(e.target.value)}
-              disabled={submitState === "submitting"}
-              className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor={districtId}
-              className="block text-sm font-medium text-ink"
-            >
-              {locale === "en" ? "District" : "Quận"}
-            </label>
-            <input
-              id={districtId}
-              name="district"
-              type="text"
-              maxLength={120}
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
               disabled={submitState === "submitting"}
               className="mt-1.5 min-h-11 w-full rounded-md border border-edge bg-paper px-3 py-2 text-base text-ink"
             />

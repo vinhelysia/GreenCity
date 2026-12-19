@@ -9,7 +9,7 @@
     11.25,
     107.1
   ],
-  "fetchedAt": "2026-08-07T16:01:19.713Z",
+  "fetchedAt": "2026-12-19T12:34:13.398Z",
   "points": [
     {
       "id": "node/12728534042",
@@ -57,6 +57,26 @@
         "cans",
         "pet_drink_bottles"
       ]
+    },
+    {
+      "id": "node/14319917670",
+      "lat": 10.816536,
+      "lon": 106.662493,
+      "name": null,
+      "operator": null,
+      "recyclingType": "container",
+      "materials": [
+        "green_waste"
+      ]
+    },
+    {
+      "id": "node/14319975798",
+      "lat": 10.816528,
+      "lon": 106.662475,
+      "name": null,
+      "operator": null,
+      "recyclingType": "container",
+      "materials": []
     },
     {
       "id": "node/3744277204",

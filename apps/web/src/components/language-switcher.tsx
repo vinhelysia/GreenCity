@@ -128,6 +128,28 @@ export function LanguageSwitcher({ onNavigate }: { onNavigate?: () => void }) {
     en: t("switchToEnglish"),
   };
 
+  // Keep both languages in the scrolling drawer, including in landscape.
+  if (onNavigate) {
+    return (
+      <div className="flex items-center gap-2">
+        <IconGlobe className="mx-3 h-5 w-5 text-muted" />
+        {routing.locales.map((locale) => (
+          <Link
+            key={locale}
+            href={getUrlForLocale(locale)}
+            lang={locale}
+            aria-label={switchLabel[locale]}
+            aria-current={locale === currentLocale ? "true" : undefined}
+            onClick={onNavigate}
+            className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-muted hover:bg-mint-surface aria-[current=true]:bg-primary-soft aria-[current=true]:text-primary"
+          >
+            {LOCALE_LABELS[locale]}
+          </Link>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div ref={wrapRef} className="relative">
       <button
@@ -167,10 +189,7 @@ export function LanguageSwitcher({ onNavigate }: { onNavigate?: () => void }) {
                   href={getUrlForLocale(locale)}
                   aria-label={switchLabel[locale]}
                   aria-current={active ? "true" : undefined}
-                  onClick={() => {
-                    close();
-                    onNavigate?.();
-                  }}
+                  onClick={close}
                   className={[
                     "flex items-center justify-between gap-3 px-3 py-2 text-sm transition-colors duration-quick ease-out",
                     active

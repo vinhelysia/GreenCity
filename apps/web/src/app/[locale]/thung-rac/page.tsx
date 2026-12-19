@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
-import { RecyclingPointsMap } from "@/components/recycling-points-map";
+import {
+  RecyclingPointsMap,
+  type RecyclingMarker,
+} from "@/components/recycling-points-map";
 import { Section } from "@/components/section";
 import {
   osmUrl,
@@ -57,6 +60,25 @@ export default async function ThungRacPage({
   const total = RECYCLING_POINTS.length;
   const containers = RECYCLING_CONTAINERS.length;
 
+  const materialsText = (materials: string[]) =>
+    materials.length > 0
+      ? materials.map((m) => materialLabel(m, locale)).join(", ")
+      : t("materialsUnknown");
+
+  const markers: RecyclingMarker[] = RECYCLING_POINTS.map((point) => {
+    const isContainer = point.recyclingType === "container";
+    return {
+      id: point.id,
+      lat: point.lat,
+      lon: point.lon,
+      container: isContainer,
+      title: point.name ?? t("unnamed"),
+      typeLabel: isContainer ? t("typeContainer") : t("typeUnspecified"),
+      materials: materialsText(point.materials),
+      href: osmUrl(point.id),
+    };
+  });
+
   return (
     <div className="min-w-0 space-y-8">
       <PageHeader title={t("title")} description={<p>{t("lede")}</p>} />
@@ -90,8 +112,11 @@ export default async function ThungRacPage({
       </section>
 
       <RecyclingPointsMap
-        points={RECYCLING_POINTS}
+        markers={markers}
         label={t("mapLabel")}
+        hint={t("mapHint")}
+        materialsLabel={t("materialsLabel")}
+        viewOnOsmLabel={t("viewOnOsm")}
         tilesUnavailableLabel={t("mapTilesUnavailable")}
       />
 
@@ -123,11 +148,7 @@ export default async function ThungRacPage({
                   <span className="font-semibold text-ink">
                     {t("materialsLabel")}
                   </span>{" "}
-                  {point.materials.length > 0
-                    ? point.materials
-                        .map((m) => materialLabel(m, locale))
-                        .join(", ")
-                    : t("materialsUnknown")}
+                  {materialsText(point.materials)}
                 </p>
 
                 {point.operator ? (

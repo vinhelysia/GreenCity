@@ -1,28 +1,3 @@
-/* Hallmark · macrostructure: Narrative Workflow · genre: editorial
- * tone: civic-editorial · anchor hue: leaf-green ~150 · theme: confident-leaf (kept)
- * previous shape: uniform ruled stack — every section identically padded, one
- *   card shell for every kind of content, four empty editorial slots closing
- *   the page. Structure changed; palette deliberately unchanged.
- * moves: five numbered stages as the page's spine (the sequence is real) ·
- *        section rhythm alternates ruled / open / full-bleed band ·
- *        the three entry routes are ruled rows, not equal cards — selling
- *        leads at a larger size because it is the entry point ·
- *        tabular-nums on every figure · documentary photography, no stock
- * motion: one ambient hero-image drift; CSS-only and reduced-motion safe
- * fonts: Bricolage Grotesque + Be Vietnam Pro
- * pre-emit critique: P5 H5 E4 S5 R4 V4
- *
- * 2026-08-09 audit pass. The homepage had drifted back to the template this
- * stamp claimed to have fixed: three equal cards, each an icon tile + badge +
- * body, differentiated only by a coloured top-stripe, closing on a gradient
- * panel with a radial-gradient orb in the corner. Removed: the card grid (now
- * ruled rows), the top-stripes, the icon tiles, the per-card badges, the
- * hover-lift, the orb, both diagonal gradients, the tinted drop-shadows on
- * flat content, and a shield icon repeated three times beside three different
- * claims. Radii collapsed to two (lg for controls, 2xl for full panels).
- * Shadow tokens stay defined in tailwind.config for genuinely floating UI;
- * the homepage no longer leans on them to fake depth.
- */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -76,11 +51,11 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-quick: 140ms;
-  --dur-ambient: 22s;
 }
 
 html {
   overflow-x: clip;
+  scroll-padding-top: calc(var(--header-height) + 1rem);
 }
 
 body {
@@ -95,6 +70,19 @@ body {
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Leave room for admin, account and sign out on a narrow header. */
+@media (max-width: 639px) {
+  .site-header:has(.header-admin) .site-wordmark {
+    @apply sr-only;
+  }
+}
+
+@media (max-width: 767px) {
+  .home-hero:lang(en) h1 {
+    font-size: clamp(1.3rem, 6.6vw, 2.75rem);
+  }
 }
 
 /* Instant, high-contrast focus — never animated. */
@@ -157,52 +145,20 @@ body {
   background: var(--color-paper-2);
 }
 
+/* Keep the skyline below the actions on phones and beside them on desktop. */
 .home-hero-image {
-  object-position: 68% center;
-  animation: hero-drift var(--dur-ambient) var(--ease-in-out) infinite alternate;
-  will-change: transform;
+  object-position: right bottom;
+  mask-image: linear-gradient(to bottom, transparent, black 28%);
 }
 
-/* Slightly less opaque than a flat paper wash so the warm-to-cool gradient on
- * .home-hero's own background reads faintly behind the text, instead of being
- * fully hidden under the opaque hero photo. */
-.home-hero-veil {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--color-paper) 90%, transparent) 0%,
-    color-mix(in srgb, var(--color-paper) 84%, transparent) 42%,
-    color-mix(in srgb, var(--color-paper) 44%, transparent) 72%,
-    transparent 100%
-  );
-}
-
-@keyframes hero-drift {
-  from {
-    transform: scale(1.02) translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: scale(1.06) translate3d(-1%, -0.5%, 0);
-  }
-}
-
-@media (max-width: 639px) {
+@media (min-width: 768px) {
   .home-hero-image {
-    object-position: 72% center;
-    opacity: 0.34;
-  }
-
-  .home-hero-veil {
-    background: color-mix(in srgb, var(--color-paper) 78%, transparent);
+    object-position: 64% bottom;
+    mask-image: linear-gradient(to right, transparent 26%, black 64%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-hero-image {
-    animation: none;
-    transform: scale(1.02);
-  }
-
   *,
   *::before,
   *::after {

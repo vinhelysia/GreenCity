@@ -57,26 +57,37 @@ test("seller submits, admin quotes, seller accepts, buyer reserves @core", async
   test.setTimeout(120_000);
   const issues = attachRuntimeGuards(page, { allowConflict: true });
 
-  // 1. Fresh seller registers.
-  await page.goto("/dang-ky", { waitUntil: "networkidle" });
-  await waitForAuthReady(page);
+  // 1. A guest estimates the lot before registering on a phone.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/ban-phe-lieu", { waitUntil: "networkidle" });
+  const categorySelect = page.getByLabel("Loại phế liệu");
+  // Each database assigns its own category ids.
+  const petValue = await categorySelect
+    .locator("option", { hasText: "Chai nhựa PET" })
+    .first()
+    .getAttribute("value");
+  await categorySelect.selectOption(petValue!);
+  await page.getByLabel("Khối lượng ước tính (kg)").fill(WEIGHT.replace(".", ","));
+  await expect(page.locator("output")).toContainText(
+    Math.round(1000 * Number(WEIGHT)).toLocaleString("vi-VN") + "đ",
+  );
+  await page.getByTestId("sell-scrap-login-required").getByRole("link", { name: "Tạo tài khoản mới" }).click();
   await page.getByLabel(/Tên hiển thị/i).fill("Seller Test");
   await page.getByLabel("Email").fill(SELLER_EMAIL);
   await page.getByLabel("Mật khẩu", { exact: true }).fill(DEMO_PASSWORD);
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
   await expect(page.getByTestId("header-logout")).toBeVisible({ timeout: 15_000 });
 
-  // 2. Seller submits a scrap request with one photo.
-  await page.goto("/ban-phe-lieu", { waitUntil: "networkidle" });
-  const categorySelect = page.getByLabel("Loại phế liệu");
-  // The option label carries the price band, so match by text and select by value.
-  const petValue = await categorySelect
-    .locator("option", { hasText: "Chai nhựa PET" })
-    .first()
-    .getAttribute("value");
-  await categorySelect.selectOption(petValue!);
-  await page.getByLabel("Khối lượng ước tính (kg)").fill(WEIGHT);
-  await page.getByLabel("Ảnh phế liệu (một ảnh)").setInputFiles(SCRAP_PNG);
+  // 2. A failed upload must let the seller retry the very same file.
+  await expect(page).toHaveURL(/\/ban-phe-lieu$/);
+  await expect(categorySelect).toHaveValue(petValue!);
+  await expect(page.getByLabel("Khối lượng ước tính (kg)")).toHaveValue(WEIGHT.replace(".", ","));
+  const photo = page.getByLabel("Ảnh phế liệu (một ảnh)");
+  await page.route("**/api/media/upload", (route) => route.fulfill({ json: {} }), { times: 1 });
+  await photo.setInputFiles(SCRAP_PNG);
+  await expect(photo).toHaveAttribute("aria-invalid", "true");
+  await expect(photo).toHaveValue("");
+  await photo.setInputFiles(SCRAP_PNG);
   // Upload is async; wait for the preview (photoState = done) before submitting.
   await expect(page.getByAltText("Ảnh phế liệu đã chọn")).toBeVisible({
     timeout: 15_000,
@@ -89,6 +100,8 @@ test("seller submits, admin quotes, seller accepts, buyer reserves @core", async
   );
   await page.getByRole("button", { name: "Gửi yêu cầu" }).click();
   expect((await submitResp).status()).toBe(201);
+  await expect(page.locator("output")).toHaveCount(0);
+  await assertNoHorizontalOverflow(page);
   // The request appears in "my requests" with its weight.
   await expect(page.getByText(`${Number(WEIGHT)}kg`, { exact: false })).toBeVisible({
     timeout: 15_000,
@@ -96,6 +109,7 @@ test("seller submits, admin quotes, seller accepts, buyer reserves @core", async
   await logout(page);
 
   // 3. Seeded admin quotes within the band.
+  await page.setViewportSize({ width: 1280, height: 960 });
   await login(page, "admin@greencity.demo", DEMO_PASSWORD);
 
   // The admin screens live outside the public nav, so the only way in is the

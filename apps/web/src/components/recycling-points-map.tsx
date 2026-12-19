@@ -2,8 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import type * as LeafletNS from "leaflet";
-import type { RecyclingPoint } from "@/data/recycling-points";
 import "leaflet/dist/leaflet.css";
+
+/**
+ * One point as the map draws it. Labels arrive already translated from the
+ * server page, because the material vocabulary and the messages live there and
+ * a client component cannot be handed a formatting function.
+ */
+export type RecyclingMarker = {
+  id: string;
+  lat: number;
+  lon: number;
+  container: boolean;
+  title: string;
+  typeLabel: string;
+  materials: string;
+  href: string;
+};
 
 /**
  * Leaflet asks for one image per visible grid cell, so a tile host that cannot
@@ -26,12 +41,19 @@ const TILE_FAILURES_BEFORE_GIVING_UP = 4;
  * nobody can pan. So the container stays in the tree and gets a name.
  */
 export function RecyclingPointsMap({
-  points,
+  markers,
   label,
+  hint,
+  materialsLabel,
+  viewOnOsmLabel,
   tilesUnavailableLabel,
 }: {
-  points: RecyclingPoint[];
+  markers: RecyclingMarker[];
   label: string;
+  /** How to use the map, shown under it: click a dot, click then scroll. */
+  hint: string;
+  materialsLabel: string;
+  viewOnOsmLabel: string;
   /** Shown over the map when the tile host cannot be reached. */
   tilesUnavailableLabel: string;
 }) {
@@ -48,6 +70,12 @@ export function RecyclingPointsMap({
 
       const map = L.map(containerRef.current, { scrollWheelZoom: false });
       mapRef.current = map;
+
+      // Wheel zoom stays off until the map is clicked or focused, so scrolling
+      // the page past it never turns into an accidental zoom; the hint under
+      // the map says so.
+      map.on("click focus", () => map.scrollWheelZoom.enable());
+      map.on("blur mouseout", () => map.scrollWheelZoom.disable());
 
       const tiles = L.tileLayer(
         "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -102,16 +130,56 @@ export function RecyclingPointsMap({
           iconAnchor: [9, 9],
         });
 
-      for (const p of points) {
-        L.marker([p.lat, p.lon], {
-          icon: dot(p.recyclingType === "container"),
+      // Built as DOM nodes with textContent, never an HTML string: names and
+      // operators are free text from OpenStreetMap. Spans rather than <p>, and
+      // the link colour forced, because leaflet.css styles
+      // `.leaflet-popup-content p` and `.leaflet-container a` more specifically
+      // than a utility class.
+      const popupContent = (m: RecyclingMarker) => {
+        const root = document.createElement("div");
+        root.className = "flex min-w-[11rem] max-w-[15rem] flex-col font-sans";
+
+        const type = document.createElement("span");
+        type.className =
+          "text-[11px] font-semibold uppercase tracking-wider text-primary";
+        type.textContent = m.typeLabel;
+
+        const title = document.createElement("span");
+        title.className =
+          "mt-0.5 font-display text-sm font-bold text-ink [overflow-wrap:anywhere]";
+        title.textContent = m.title;
+
+        const materials = document.createElement("span");
+        materials.className = "mt-1 text-xs leading-5 text-muted";
+        materials.textContent = `${materialsLabel} ${m.materials}`;
+
+        const link = document.createElement("a");
+        link.href = m.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className =
+          "mt-1 inline-flex min-h-11 items-center text-sm font-semibold !text-primary hover:underline";
+        link.textContent = `${viewOnOsmLabel} ↗`;
+
+        root.append(type, title, materials, link);
+        return root;
+      };
+
+      for (const m of markers) {
+        L.marker([m.lat, m.lon], {
+          icon: dot(m.container),
+          // The list under the map carries the same links in the tab order;
+          // a tab stop per dot would only add noise for keyboard users.
           keyboard: false,
-        }).addTo(map);
+          title: m.title,
+        })
+          .bindPopup(() => popupContent(m), { maxWidth: 260 })
+          .addTo(map);
       }
 
-      if (points.length > 0) {
+      if (markers.length > 0) {
         map.fitBounds(
-          L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])),
+          L.latLngBounds(markers.map((m) => [m.lat, m.lon] as [number, number])),
           { padding: [40, 40], maxZoom: 14 },
         );
       }
@@ -149,6 +217,12 @@ export function RecyclingPointsMap({
           {tilesUnavailableLabel}
         </p>
       ) : null}
+      <p
+        data-testid="recycling-map-hint"
+        className="mt-2 text-xs leading-5 text-muted"
+      >
+        {hint}
+      </p>
     </div>
   );
 }

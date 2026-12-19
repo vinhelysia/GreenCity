@@ -340,7 +340,7 @@ export function BuyerPassPanel({
         ) : null}
 
         {active ? (
-          <div className="mt-3 flex items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <EcoBadge variant="primary" icon={<IconShieldCheck className="h-4 w-4" />}>
               {tMkt("passActive")}
             </EcoBadge>
@@ -383,7 +383,7 @@ export function BuyerPassPanel({
               data-testid="buyer-pass-checkout"
               disabled={starting}
               onClick={() => void onCheckout()}
-              className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white shadow-eco transition-colors hover:bg-primary-hover disabled:opacity-60"
+              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 sm:w-auto sm:px-6 py-3 text-sm font-semibold text-white shadow-eco transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               <IconSparkles className="h-4 w-4" />
               <span>
@@ -423,7 +423,7 @@ export function BuyerPassPanel({
           </p>
           <AuthEntryLink
             href="/dang-nhap"
-            className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
           >
             {tMkt("loginToBuyPass")} &rarr;
           </AuthEntryLink>
@@ -439,16 +439,17 @@ export function BuyerPassPanel({
   return (
     <section
       aria-labelledby="buyer-pass-heading"
-      className="min-w-0 rounded-2xl border border-edge bg-mint-surface/40 p-6 shadow-eco-sm"
+      className="min-w-0 rounded-2xl border border-edge bg-mint-surface px-4 py-3 sm:px-5 sm:py-4"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h2
           id="buyer-pass-heading"
-          className="font-display text-xl font-bold tracking-tight text-ink"
+          tabIndex={-1}
+          className="font-display text-lg font-bold tracking-tight text-ink"
         >
           {tSub("title")}
         </h2>
-        <EcoBadge variant="mint">{tSub("duration")}</EcoBadge>
+        {!active && <EcoBadge variant="primary">{tSub("duration")}</EcoBadge>}
       </div>
       {body()}
     </section>

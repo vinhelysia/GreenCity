@@ -127,6 +127,34 @@ async function installApiMock(page: Page, handler: MockHandler): Promise<void> {
 }
 
 test.describe("Cursor pagination UI @core", () => {
+  test("losing a reservation on page two preserves the notice and the other lots", async ({ page }) => {
+    let firstPageLoads = 0;
+    await installApiMock(page, ({ path, query }) => {
+      if (path === "/api/auth/me") return reply(currentUser("USER"));
+      if (path === "/api/subscriptions/me") {
+        return reply({ eligible: true, subscription: null, checkoutAvailable: false });
+      }
+      if (path === "/api/marketplace/listings/two/reserve") {
+        return reply({ error: { code: "LISTING_NOT_AVAILABLE", message: "unavailable" } }, 409);
+      }
+      if (path !== "/api/marketplace/listings") return null;
+      if (query.cursor) return reply({ listings: [listing("two", "Second lot"), listing("three", "Third lot")] });
+      firstPageLoads++;
+      return reply({ listings: [listing("one", "First lot")], nextCursor: "next-lots" });
+    });
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/en/marketplace", { waitUntil: "networkidle" });
+    await page.getByTestId("marketplace-listings-load-more").click();
+    const lost = page.getByRole("listitem").filter({ hasText: "Second lot" });
+    await lost.getByRole("button", { name: "Reserve Scrap Lot" }).click();
+    await expect(lost.getByRole("alert")).toHaveText("This listing was just reserved by someone else.");
+    await expect(lost.getByRole("button")).toHaveCount(0);
+    await expect(page.getByText("First lot", { exact: true })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Third lot" }).getByRole("button")).toBeEnabled();
+    expect(firstPageLoads).toBe(1);
+  });
+
   test("marketplace appends a second page once while its Load more button is pending", async ({
     page,
   }) => {

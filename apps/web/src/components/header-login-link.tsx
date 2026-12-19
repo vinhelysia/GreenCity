@@ -57,7 +57,9 @@ export function HeaderLoginLink() {
 
   if (status === "authenticated" && user) {
     const label = user.displayName?.trim() || user.email;
-    const initial = label.charAt(0).toUpperCase();
+    // Array.from, not charAt: a name that starts with an astral character
+    // (emoji, some CJK) would otherwise render half a surrogate pair.
+    const initial = (Array.from(label)[0] ?? "?").toUpperCase();
     const isAdmin = user.roles.includes("ADMIN");
     return (
       <div className="relative flex min-w-0 items-center gap-2">
@@ -67,7 +69,7 @@ export function HeaderLoginLink() {
             data-testid="header-admin"
             aria-current={cleanPath.startsWith("/admin") ? "page" : undefined}
             className={[
-              "inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-md px-2 py-2 text-sm font-medium transition-colors duration-quick ease-out sm:px-3",
+              "header-admin inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-md px-2 py-2 text-sm font-medium transition-colors duration-quick ease-out xl:px-3",
               cleanPath.startsWith("/admin")
                 ? "text-primary font-bold underline decoration-primary decoration-2 underline-offset-4"
                 : "text-muted hover:text-ink",
@@ -80,23 +82,24 @@ export function HeaderLoginLink() {
           href="/tai-khoan"
           aria-current={accountActive ? "page" : undefined}
           className={[
-            // The one shrinkable item in the row: its label truncates so the
-            // logout button beside it is never pushed past the clipped edge.
-            "inline-flex min-h-11 min-w-11 shrink items-center justify-center rounded-full border border-edge bg-paper text-sm transition-colors sm:min-h-0 sm:min-w-0 sm:max-w-[10rem] sm:justify-start sm:rounded-none sm:border-0 sm:bg-transparent",
+            // A fixed avatar chip at every width. The name used to be the one
+            // shrinkable item in the row, and with the admin link and points
+            // pill beside it it was squeezed to its 44px floor at every desktop
+            // width — a name cut to "D" or "Duy …" reads as a rendering bug.
+            // The full name stays in the tooltip and the accessible name.
+            "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm font-bold transition-colors duration-quick ease-out",
             accountActive
-              ? "font-semibold text-primary"
-              : "text-muted hover:text-ink",
+              ? "border-primary bg-primary text-white"
+              : "border-primary-soft bg-primary-soft text-primary hover:border-primary",
           ].join(" ")}
-          title={user.email}
+          title={label === user.email ? user.email : `${label} · ${user.email}`}
           data-testid="header-account"
         >
-          <span aria-hidden="true" className="font-semibold sm:hidden">
-            {initial}
-          </span>
-          <span data-testid="header-user-label" className="hidden truncate sm:inline">
+          <span aria-hidden="true">{initial}</span>
+          <span className="sr-only">{tNav("account")}: </span>
+          <span data-testid="header-user-label" className="sr-only">
             {label}
           </span>
-          <span className="sr-only sm:hidden">{tNav("account")}</span>
         </Link>
         <button
           type="button"
@@ -104,12 +107,17 @@ export function HeaderLoginLink() {
           disabled={isLoggingOut}
           aria-busy={isLoggingOut}
           aria-describedby={logoutFailed ? "header-logout-error" : undefined}
-          className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-md border border-edge bg-paper px-3 py-2 text-sm font-medium text-ink transition-colors duration-quick ease-out hover:border-primary hover:text-primary disabled:cursor-wait disabled:opacity-70 sm:px-4"
+          className="inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center min-w-11 rounded-lg border border-edge bg-card px-2 py-2 text-sm font-medium text-ink transition-colors duration-quick ease-out hover:border-primary hover:text-primary disabled:cursor-wait disabled:opacity-70 sm:px-3"
           onClick={() => {
             void handleLogout();
           }}
         >
-          {isLoggingOut ? tAuth("signingOut") : tAuth("signOut")}
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 sm:hidden lg:max-xl:block">
+            <path d="M10 4H4v16h6M10 12h11m-5-5 5 5-5 5" />
+          </svg>
+          <span className="sr-only sm:not-sr-only lg:max-xl:sr-only">
+            {isLoggingOut ? tAuth("signingOut") : tAuth("signOut")}
+          </span>
         </button>
         {logoutFailed ? (
           <p
@@ -143,7 +151,7 @@ export function HeaderLoginLink() {
         aria-current={loginActive ? "page" : undefined}
         data-testid="header-login"
         className={[
-          "inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors duration-quick ease-out shadow-eco-sm",
+          "inline-flex min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-2.5 py-2 text-sm font-semibold sm:px-4 transition-colors duration-quick ease-out shadow-eco-sm",
           loginActive
             ? "bg-primary-hover text-white"
             : "bg-primary text-white hover:bg-primary-hover",

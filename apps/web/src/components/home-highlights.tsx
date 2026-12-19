@@ -16,12 +16,56 @@ import {
   fetchMarketplaceListings,
   fetchPublicCleanupReports,
 } from "@/lib/api";
-import { formatCategoryName, formatDate, formatVnd } from "@/lib/format";
+import { formatCategoryName, formatDate, formatNumber, formatVnd } from "@/lib/format";
 
 type LoadState<T> =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; data: T };
+
+export function HomeImpact() {
+  const t = useTranslations("home.highlights");
+  const [state, setState] = useState<LoadState<HomeStats>>({ status: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchHomeStats().then((result) => {
+      if (cancelled) return;
+      setState(result.ok
+        ? { status: "ready", data: result.data }
+        : { status: "error", message: t("statsError") });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  return (
+    <section id="tac-dong" aria-label={t("impact")} className="border-b border-rule py-6 sm:py-8">
+      {state.status === "error" ? (
+        <p role="alert" className="text-sm text-red-800">{state.message}</p>
+      ) : (
+        <dl className="grid grid-cols-2 gap-y-6 md:grid-cols-4" aria-busy={state.status === "loading"}>
+          {([
+            ["availableListings", "available"],
+            ["scrapWeightKg", "weight"],
+            ["verifiedCleanupReports", "verified"],
+            ["totalPointsAwarded", "points"],
+          ] as const).map(([field, label]) => (
+            <div key={field} className="flex min-w-0 flex-col-reverse justify-end gap-1 border-rule px-2 text-center even:border-l md:[&:not(:first-child)]:border-l">
+              <dt className="text-xs font-medium text-muted sm:text-sm">{t(label)}</dt>
+              <dd className="font-display text-3xl font-bold tracking-tight text-primary tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+                {state.status === "loading"
+                  ? <span aria-hidden="true" className="skeleton mx-auto block h-9 w-20" />
+                  : <CountUp value={state.data[field]} />}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
 
 export function HomeHighlights() {
   const locale = useLocale();
@@ -29,9 +73,6 @@ export function HomeHighlights() {
   const tHighlights = useTranslations("home.highlights");
   const tCommon = useTranslations("common");
 
-  const [statsState, setStatsState] = useState<LoadState<HomeStats>>({
-    status: "loading",
-  });
   const [listingsState, setListingsState] = useState<
     LoadState<MarketplaceListing[]>
   >({ status: "loading" });
@@ -41,19 +82,6 @@ export function HomeHighlights() {
 
   useEffect(() => {
     let cancelled = false;
-
-    void (async () => {
-      const res = await fetchHomeStats();
-      if (cancelled) return;
-      if (!res.ok) {
-        setStatsState({
-          status: "error",
-          message: tHighlights("statsError"),
-        });
-      } else {
-        setStatsState({ status: "ready", data: res.data });
-      }
-    })();
 
     void (async () => {
       const res = await fetchMarketplaceListings({ limit: 4 });
@@ -89,87 +117,10 @@ export function HomeHighlights() {
   return (
     <div className="min-w-0">
       <Section
-        id="tac-dong"
-        title={locale === "en" ? "Impact to Date" : "Tác động đến nay"}
-        tone="band"
-        lede={
-          locale === "en"
-            ? "Live operational stats recorded directly from our system."
-            : "Số liệu đọc thẳng từ hệ thống đang chạy. Không có con số nào dựng sẵn."
-        }
-      >
-        <div role="status" aria-live="polite">
-          {statsState.status === "loading" ? (
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4"
-            >
-              <div className="skeleton h-16 w-full" />
-              <div className="skeleton h-16 w-full" />
-              <div className="skeleton h-16 w-full" />
-              <div className="skeleton h-16 w-full" />
-            </div>
-          ) : statsState.status === "error" ? (
-            <p role="alert" className="text-sm leading-relaxed text-red-800">
-              {statsState.message}
-            </p>
-          ) : (
-            <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-              {[
-                {
-                  value: statsState.data.availableListings,
-                  label: locale === "en" ? "active material listings" : "tin đang bán",
-                  warm: false,
-                },
-                {
-                  value: statsState.data.verifiedCleanupReports,
-                  label: locale === "en" ? "verified dumping sites" : "điểm rác đã xác minh",
-                  warm: true,
-                },
-                {
-                  value: statsState.data.scrapWeightKg,
-                  label: locale === "en" ? "kg scrap listed" : "kg phế liệu đã niêm yết",
-                  warm: false,
-                },
-                {
-                  value: statsState.data.totalPointsAwarded,
-                  label: locale === "en" ? "reward points issued" : "điểm thưởng đã trao",
-                  warm: true,
-                },
-              ].map((tile) => (
-                <div
-                  key={tile.label}
-                  className={`min-w-0 rounded-lg border bg-card p-5 ${tile.warm ? "border-warm-100" : "border-edge"}`}
-                >
-                  <dd>
-                    <CountUp
-                      value={tile.value}
-                      className={`block font-display text-4xl font-bold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-5xl ${tile.warm ? "text-warm-600" : "text-ink"}`}
-                    />
-                  </dd>
-                  <span
-                    aria-hidden="true"
-                    className="mt-3 block h-1 w-8 rounded-full bg-yellow"
-                  />
-                  <dt className={`mt-3 text-sm font-medium ${tile.warm ? "text-warm-700" : "text-muted"}`}>
-                    {tile.label}
-                  </dt>
-                </div>
-              ))}
-            </dl>
-          )}
-        </div>
-      </Section>
-
-      <Section
         id="tin-dang-noi-bat"
         title={locale === "en" ? "Available on Marketplace" : "Đang bán trên chợ"}
-        tone="open"
-        lede={
-          locale === "en"
-            ? "Published pricing based on transparent rate bands for each material category."
-            : "Giá niêm yết theo khung công khai của từng loại phế liệu."
-        }
+        tone="ruled"
+        lede={tHome("prop3")}
       >
         <div role="status" aria-live="polite" className="min-w-0">
           {listingsState.status === "loading" ? (
@@ -205,7 +156,7 @@ export function HomeHighlights() {
                         {formatCategoryName(listing.categoryName, locale)}
                       </h3>
                       <p className="mt-1 text-sm tabular-nums text-muted">
-                        {listing.estimatedWeightKg}kg ·{" "}
+                        {formatNumber(listing.estimatedWeightKg, locale)} kg ·{" "}
                         {formatVnd(listing.buyerPricePerKgVnd, locale)}
                         {tCommon("perKg")}
                       </p>
@@ -218,7 +169,7 @@ export function HomeHighlights() {
               </ul>
               <Link
                 href="/cho-online"
-                className="inline-flex items-center whitespace-nowrap text-sm font-medium text-primary hover:underline"
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
               >
                 {locale === "en" ? "View all on Marketplace →" : "Xem tất cả trên Chợ online →"}
               </Link>

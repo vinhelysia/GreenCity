@@ -54,17 +54,24 @@ export function SiteNav() {
 
   useEffect(() => {
     if (!open) return;
+    // The drawer disappears at lg, so release its scroll lock there too.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    desktop.addEventListener("change", close);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      desktop.removeEventListener("change", close);
       document.body.style.overflow = prev;
     };
-  }, [open]);
+  }, [open, close]);
 
   return (
     <nav
       aria-label={tCommon("mainNavigation")}
       className="min-w-0 shrink-0"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close();
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           event.stopPropagation();
@@ -75,21 +82,22 @@ export function SiteNav() {
       <button
         ref={toggleRef}
         type="button"
-        className="nav-toggle inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-edge bg-paper px-3 text-sm font-medium text-ink lg:hidden"
+        className="nav-toggle inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-edge bg-card px-2 sm:px-3 text-sm font-medium text-ink lg:hidden"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
       >
         <span className="sr-only">{open ? tCommon("closeMenu") : tCommon("openMenu")}</span>
         <EcoMorphIcon icon={open ? MORPH_PATHS.close : MORPH_PATHS.menu} className="h-5 w-5 shrink-0" />
-        <span aria-hidden="true">{open ? tCommon("closeShort") : tCommon("menuShort")}</span>
+        <span aria-hidden="true" className="hidden sm:inline">{open ? tCommon("closeShort") : tCommon("menuShort")}</span>
       </button>
 
       {/* Backdrop below header so the toggle stays clickable */}
       {open ? (
         <button
           type="button"
-          className="fixed inset-x-0 bottom-0 top-[var(--header-height,3.5rem)] z-40 bg-ink/20 lg:hidden"
+          tabIndex={-1}
+          className="fixed inset-x-0 bottom-0 top-[var(--header-height,3.5rem)] z-40 bg-black/25 lg:hidden"
           aria-label={tCommon("dismissMenu")}
           onClick={closeAndFocusToggle}
         />
@@ -99,9 +107,9 @@ export function SiteNav() {
         id={menuId}
         className={[
           "z-50 flex flex-col gap-1 border-b border-rule bg-paper px-4 py-3",
-          "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--header-height,3.5rem)] max-lg:shadow-sm",
+          "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--header-height,3.5rem)] max-lg:max-h-[calc(100dvh-var(--header-height))] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:shadow-eco",
           open ? "max-lg:flex" : "max-lg:hidden",
-          "lg:static lg:flex lg:flex-row lg:items-center lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none",
+          "lg:static lg:flex lg:flex-row lg:items-center lg:gap-0 xl:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none",
         ].join(" ")}
       >
         {NAV_LINKS.map(({ href, key, label }) => {
@@ -114,11 +122,11 @@ export function SiteNav() {
                 aria-current={active ? "page" : undefined}
                 onClick={close}
                 className={[
-                  "flex items-center gap-3 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-base font-medium transition-colors duration-quick ease-out",
-                  "min-h-11 lg:min-h-0 lg:px-2 lg:py-2 lg:text-sm",
+                  "flex items-center gap-3 whitespace-nowrap rounded-lg px-3.5 py-2.5 text-base font-medium transition-colors duration-quick ease-out",
+                  "min-h-11 lg:px-1.5 lg:py-2 lg:text-[13px] xl:px-2 xl:text-sm",
                   active
-                    ? "bg-mint-surface text-primary font-semibold"
-                    : "text-muted hover:bg-mint-surface/50 hover:text-ink",
+                    ? "bg-primary-soft text-primary font-semibold"
+                    : "text-muted hover:bg-mint-surface hover:text-ink",
                 ].join(" ")}
               >
                 <EcoMorphIcon icon={NAV_ICONS[key]} className="h-5 w-5 shrink-0 lg:hidden" />
