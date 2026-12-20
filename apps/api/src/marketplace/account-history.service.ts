@@ -1,7 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import {
   AccountHistorySchema,
   PickupUpdatesSchema,
+  ProjectShowcaseSchema,
+  StatementSchema,
+  type ProjectShowcase,
   type AccountHistory,
 } from '@greencity/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,6 +18,55 @@ import { PrismaService } from '../prisma/prisma.service';
 @Injectable()
 export class AccountHistoryService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getShowcase(userId: string) {
+    const draft = await this.prisma.projectShowcase.findUnique({ where: { userId } });
+    return ProjectShowcaseSchema.parse(draft ?? { version: 0, images: [], videos: [] });
+  }
+
+  async saveShowcase(userId: string, { version, images, videos }: ProjectShowcase) {
+    return this.prisma.$transaction(async (tx) => {
+      const ids = images.map(({ id }) => id);
+      const owned = await tx.mediaAsset.count({
+        where: {
+          id: { in: ids }, ownerId: userId, deletedAt: null,
+          contentType: { in: ['image/jpeg', 'image/png', 'image/webp'] },
+          byteSize: { lte: 2 * 1024 * 1024 },
+        },
+      });
+      if (owned !== ids.length) throw new BadRequestException('Invalid image selection');
+      // A stale tab cannot overwrite newer captions or video links.
+      const saved = version === 0
+        ? await tx.projectShowcase.createMany({ data: [{ userId, images, videos }], skipDuplicates: true })
+        : await tx.projectShowcase.updateMany({
+            where: { userId, version }, data: { images, videos, version: { increment: 1 } },
+          });
+      if (!saved.count) throw new ConflictException('Showcase was edited in another tab');
+      return { version: version + 1, images, videos };
+    });
+  }
+
+  async getStatement(userId: string) {
+    // Only settled amounts belong here. Never substitute an estimate for a
+    // legacy handover with no receipt or count a pending payment as paid.
+    const rows = await this.prisma.$queryRaw<{
+      id: string; kind: string; amount: number; points: number; date: Date;
+    }[]>`
+      SELECT r.id, CASE WHEN l."sellerId" = ${userId} THEN 'SALE' ELSE 'PURCHASE' END AS kind,
+             r."sellerReceivedAmountVnd" AS amount, COALESCE(p.delta, 0) AS points, r."completedAt" AS date
+      FROM "Reservation" r JOIN "MarketplaceListing" l ON r."listingId" = l.id
+      LEFT JOIN "PointEntry" p ON p."referenceId" = l.id AND p.reason = 'LISTING_COMPLETED'
+        AND p."userId" = ${userId}
+      WHERE (r."buyerId" = ${userId} OR l."sellerId" = ${userId}) AND r.status = 'COMPLETED'
+        AND r."completedAt" IS NOT NULL AND r."sellerReceivedAmountVnd" > 0
+      UNION ALL
+      SELECT id, 'PASS', "amountVnd", 0, "paidAt"
+      FROM "SubscriptionPayment"
+      WHERE "userId" = ${userId} AND status = 'PAID' AND "paidAt" IS NOT NULL
+      ORDER BY date DESC, id DESC LIMIT 100
+    `;
+    return StatementSchema.parse(rows.map((row) => ({ ...row, date: row.date.toISOString() })));
+  }
 
   async getPickupUpdates(userId: string) {
     // Each schedule, cancellation and completion writes an audit event in

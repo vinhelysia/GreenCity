@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { PointsBalance, RewardOffer, RewardOffers } from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
 import { CountUp } from "@/components/count-up";
+import { GreenChallenges } from "@/components/green-challenges";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { RewardOfferPreviewDialog } from "@/components/reward-offer-preview-dialog";
@@ -34,6 +35,7 @@ export default function DiemThuongPage() {
   const [preview, setPreview] = useState<RewardOffer | null>(null);
 
   const reasonLabels: Record<string, string> = {
+    DIGITAL_REWARD: locale === "en" ? "City art redemption" : "Đổi tranh thành phố",
     LISTING_COMPLETED: locale === "en" ? "Completed scrap sale transaction" : "Hoàn tất giao dịch bán phế liệu",
     CLEANUP_VERIFIED: locale === "en" ? "Verified dumping site report" : "Báo cáo điểm rác được xác minh",
   };
@@ -147,6 +149,8 @@ export default function DiemThuongPage() {
                   <span className="text-lg font-medium text-muted">{tCommon("points")}</span>
                 </div>
               </section>
+
+              <GreenChallenges points={pointsState.data} onUpdate={data => setPointsState({ status: "ready", data })}/>
 
               <Section id="cach-nhan-diem" title={t("earnTitle")}>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -268,7 +272,7 @@ export default function DiemThuongPage() {
                         </div>
                         <div className="shrink-0 text-right">
                           <span className="font-display text-lg font-bold text-primary">
-                            +{formatNumber(entry.delta, locale)} {tCommon("points")}
+                            {entry.delta > 0 ? "+" : ""}{formatNumber(entry.delta, locale)} {tCommon("points")}
                           </span>
                         </div>
                       </li>

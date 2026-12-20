@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Post, Query } from '@nestjs/common';
 import {
   RecentItemsQuerySchema,
   type PointsBalance,
@@ -13,6 +13,11 @@ import { PointsService } from './points.service';
 @Controller('points')
 export class PointsController {
   constructor(private readonly points: PointsService) {}
+
+  @Post('city-art')
+  redeemArt(@CurrentUser() auth: AuthContext) {
+    return this.points.redeemArt(auth.user.id);
+  }
 
   @Get('me')
   /**

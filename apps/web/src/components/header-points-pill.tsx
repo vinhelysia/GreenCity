@@ -13,6 +13,13 @@ export function HeaderPointsPill() {
   const locale = useLocale();
   const tCommon = useTranslations("common");
   const [balance, setBalance] = useState<number | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setRevision(n => n + 1);
+    window.addEventListener("greencity:points", refresh);
+    return () => window.removeEventListener("greencity:points", refresh);
+  }, []);
 
   useEffect(() => {
     if (authStatus !== "authenticated") {
@@ -29,7 +36,7 @@ export function HeaderPointsPill() {
     return () => {
       cancelled = true;
     };
-  }, [authStatus]);
+  }, [authStatus, revision]);
 
   if (authStatus !== "authenticated" || balance === null) return null;
 

@@ -188,7 +188,11 @@ test.describe("Cursor pagination UI @core", () => {
     await expect(lost.getByRole("alert")).toHaveText("This listing was just reserved by someone else.");
     await expect(lost.getByRole("button")).toHaveCount(0);
     await expect(page.getByText("First lot", { exact: true })).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: "Third lot" }).getByRole("button")).toBeEnabled();
+    const third = page.getByRole("listitem").filter({ hasText: "Third lot" });
+    const save = third.getByRole("button", { name: "Save lot Third lot" });
+    await save.click();
+    await expect(save).toHaveAttribute("aria-pressed", "true");
+    await expect(third.getByRole("button", { name: "Reserve Scrap Lot" })).toBeEnabled();
     expect(firstPageLoads).toBe(1);
   });
 

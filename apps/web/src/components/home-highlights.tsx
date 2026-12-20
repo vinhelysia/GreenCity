@@ -8,6 +8,7 @@ import type {
   PublicCleanupReport,
 } from "@greencity/shared";
 import { CountUp } from "@/components/count-up";
+import { IconDumpster, IconPackage, IconPoints, IconShieldCheck } from "./eco-icons";
 import { EmptyState } from "@/components/empty-state";
 import { Section } from "@/components/section";
 import { Link } from "@/i18n/routing";
@@ -41,20 +42,21 @@ export function HomeImpact() {
   }, [t]);
 
   return (
-    <section id="tac-dong" aria-label={t("impact")} className="border-b border-rule py-6 sm:py-8">
+    <section id="tac-dong" aria-label={t("impact")} className="impact-ribbon px-2 py-6 text-white sm:px-6">
       {state.status === "error" ? (
-        <p role="alert" className="text-sm text-red-800">{state.message}</p>
+        <p role="alert" className="text-sm text-white">{state.message}</p>
       ) : (
         <dl className="grid grid-cols-2 gap-y-6 md:grid-cols-4" aria-busy={state.status === "loading"}>
           {([
-            ["availableListings", "available"],
-            ["scrapWeightKg", "weight"],
-            ["verifiedCleanupReports", "verified"],
-            ["totalPointsAwarded", "points"],
-          ] as const).map(([field, label]) => (
-            <div key={field} className="flex min-w-0 flex-col-reverse justify-end gap-1 border-rule px-2 text-center even:border-l md:[&:not(:first-child)]:border-l">
-              <dt className="text-xs font-medium text-muted sm:text-sm">{t(label)}</dt>
-              <dd className="font-display text-3xl font-bold tracking-tight text-primary tabular-nums [overflow-wrap:anywhere] sm:text-4xl">
+            ["availableListings", "available", IconPackage],
+            ["scrapWeightKg", "weight", IconDumpster],
+            ["verifiedCleanupReports", "verified", IconShieldCheck],
+            ["totalPointsAwarded", "points", IconPoints],
+          ] as const).map(([field, label, Icon]) => (
+            <div key={field} className="flex min-w-0 flex-col-reverse justify-end gap-1 border-white/20 px-2 text-center even:border-l md:[&:not(:first-child)]:border-l">
+              <dt className="text-xs font-medium text-white/90 sm:text-sm">{t(label)}</dt>
+              <dd className="flex items-center justify-center gap-2 font-display text-2xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl">
+                <Icon className="h-6 w-6 shrink-0 text-[#d0f38d]" />
                 {state.status === "loading"
                   ? <span aria-hidden="true" className="skeleton mx-auto block h-9 w-20" />
                   : <CountUp value={state.data[field]} />}

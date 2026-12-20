@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/section";
 import { SignInRequired } from "@/components/sign-in-required";
 import { AccountReservationDetails } from "@/components/reservation-details";
+import { AccountTools } from "@/components/account-tools";
 import { usePickupUpdates } from "@/components/providers";
 import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Link } from "@/i18n/routing";
@@ -304,6 +305,7 @@ function AuthenticatedAccountDashboard({
     <div data-testid="account-dashboard" className="min-w-0 space-y-10">
       <AccountReservationDetails />
       <PickupInbox />
+      <AccountTools key={user.id} />
       <Section id="account-profile" title={tAccount("profileTitle")} tone="open">
         {/* No card: the Section already bounds this, and identity reads better
             as a heading with details under it than as a boxed record. */}
@@ -384,14 +386,16 @@ function AuthenticatedAccountDashboard({
                           <p className="font-medium text-ink">
                             {entry.reason === "LISTING_COMPLETED"
                               ? tAccount("pointsSale")
-                              : tAccount("pointsCleanup")}
+                              : entry.reason === "DIGITAL_REWARD"
+                                ? (locale === "en" ? "City art redemption" : "Đổi tranh thành phố")
+                                : tAccount("pointsCleanup")}
                           </p>
                           <p className="mt-1 text-xs text-muted">
                             {formatDate(entry.occurredAt, locale)}
                           </p>
                         </div>
                         <span className="shrink-0 font-display font-bold tabular-nums text-primary">
-                          +{formatNumber(entry.delta, locale)} {tCommon("points")}
+                          {entry.delta > 0 ? "+" : ""}{formatNumber(entry.delta, locale)} {tCommon("points")}
                         </span>
                       </li>
                     ))}

@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { APP_NAME } from "@greencity/shared";
 import { IconArrowRight } from "@/components/eco-icons";
 import { HomeHero } from "@/components/home-hero";
+import { GreenTools } from "@/components/green-tools";
 import { HomeHighlights, HomeImpact } from "@/components/home-highlights";
 import { HomeLoop } from "@/components/home-loop";
 import { Section } from "@/components/section";
@@ -49,10 +50,12 @@ export default async function HomePage({
 
   return (
     <div className="min-w-0 space-y-10 sm:space-y-14">
-      <div>
+      <div className="hero-spread">
         <HomeHero />
         <HomeImpact />
       </div>
+
+      <GreenTools en={locale === "en"} />
 
       <section aria-labelledby="journey-heading" className="min-w-0">
         <h2

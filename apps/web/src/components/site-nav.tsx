@@ -106,7 +106,7 @@ export function SiteNav() {
       <ul
         id={menuId}
         className={[
-          "z-50 flex flex-col gap-1 border-b border-rule bg-paper px-4 py-3",
+          "nav-drawer z-50 flex flex-col gap-1 border-b border-rule bg-paper px-4 py-3",
           "max-lg:fixed max-lg:inset-x-0 max-lg:top-[var(--header-height,3.5rem)] max-lg:max-h-[calc(100dvh-var(--header-height))] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:shadow-eco",
           open ? "max-lg:flex" : "max-lg:hidden",
           "lg:static lg:flex lg:flex-row lg:items-center lg:gap-0 xl:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none",

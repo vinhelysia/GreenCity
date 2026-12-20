@@ -46,6 +46,16 @@ model User {
   subscriptionPayments SubscriptionPayment[]
   cleanupReports      CleanupReport[]
   pointEntries        PointEntry[]
+  showcase            ProjectShowcase?
+}
+
+/// Private presentation draft. The authenticated owner controls all edits.
+model ProjectShowcase {
+  userId   String @id
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version  Int    @default(1)
+  images   Json
+  videos   Json
 }
 
 /// Ten-minute, single-use OAuth flow. Raw provider tokens are never persisted.
@@ -405,6 +415,7 @@ model CleanupReport {
 enum PointReason {
   LISTING_COMPLETED
   CLEANUP_VERIFIED
+  DIGITAL_REWARD
 }
 
 /// Append-only rewards ledger. There is no balance column on purpose: a balance

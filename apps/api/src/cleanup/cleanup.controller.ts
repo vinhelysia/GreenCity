@@ -42,6 +42,12 @@ export class CleanupController {
   }
 
   @Public()
+  @Get('areas')
+  areas() {
+    return this.cleanupService.verifiedAreas();
+  }
+
+  @Public()
   @Get('public')
   async listPublicVerified() {
     return this.cleanupService.listPublicVerified();

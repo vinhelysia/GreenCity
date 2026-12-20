@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/routing";
 import { IconRecycle } from "./eco-icons";
 import { MorphActionLink } from "./morph-icon";
 
@@ -12,14 +13,15 @@ import { MorphActionLink } from "./morph-icon";
  */
 export async function HomeHero() {
   const t = await getTranslations("home");
+  const en = (await getLocale()) === "en";
 
   return (
     <section
       aria-labelledby="hero-heading"
-      className="home-hero relative isolate min-w-0 overflow-hidden rounded-2xl border border-edge bg-[#eff4e7]"
+      className="home-hero relative isolate min-w-0 overflow-hidden bg-[#eff4e7]"
     >
       <div className="relative z-10 min-w-0 px-5 pt-7 sm:px-8 sm:pt-10 md:w-[62%] md:pb-9 lg:px-12 lg:py-14">
-        <p className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-primary">
+        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/65 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-primary">
           <IconRecycle className="h-5 w-5 shrink-0" />
           {t("heroTag")}
         </p>
@@ -40,7 +42,7 @@ export async function HomeHero() {
           {t("heroDesc")}
         </p>
 
-        <div className="mt-6 flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+        <div className="hero-actions mt-6 flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
           <MorphActionLink
             icon="package"
             href="/ban-phe-lieu"
@@ -74,6 +76,12 @@ export async function HomeHero() {
           sizes="(max-width: 1152px) 100vw, 1104px"
           className="home-hero-image object-cover"
         />
+        <Link href="/thung-rac" aria-label={en ? "Find a recycling point" : "Tìm điểm tái chế"} className="city-pin">
+          <svg aria-hidden="true" viewBox="0 0 52 62" width="44" height="52">
+            <path fill="#0b684a" stroke="white" strokeWidth="3" d="M26 2A24 24 0 0 0 2 26Q2 40 26 60 50 40 50 26A24 24 0 0 0 26 2Z"/>
+            <path fill="#dcfa90" d="M15 32Q10 15 40 13 39 40 20 36l13-15Z"/>
+          </svg>
+        </Link>
       </div>
     </section>
   );

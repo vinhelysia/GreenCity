@@ -112,6 +112,17 @@ export class CleanupService {
     return { reports: rows.map(toCleanupReportDto) };
   }
 
+  // Only coarse 0.05° cells leave the database. No pins, addresses or IDs.
+  verifiedAreas() {
+    return this.prisma.$queryRaw<{ x: number; y: number; count: number }[]>`
+      SELECT floor(longitude * 20)::int AS x, floor(latitude * 20)::int AS y, count(*)::int AS count
+      FROM "CleanupReport"
+      WHERE status = 'VERIFIED' AND longitude BETWEEN 106.3 AND 107.1
+        AND latitude BETWEEN 10.3 AND 11.25
+      GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2
+    `;
+  }
+
   async listPublicVerified(): Promise<PublicCleanupReportList> {
     const rows = await this.prisma.cleanupReport.findMany({
       where: { status: 'VERIFIED' },

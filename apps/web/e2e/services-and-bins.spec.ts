@@ -67,6 +67,22 @@ test.describe("Service catalog @core", () => {
 });
 
 test.describe("Recycling points @core", () => {
+  test("a route orders nearby stops and clears when the start is removed", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/en/recycling-bins", { waitUntil: "networkidle" });
+    const route = page.locator("#route");
+    const start = route.getByRole("combobox");
+    await start.selectOption({ index: 1 });
+    await expect(route.getByRole("listitem")).toHaveCount(3);
+    await expect(route.getByTestId("route-length")).toHaveText(/\d.*m$/);
+    await expect(page.locator("path.route-line")).toHaveCount(1);
+    await route.getByRole("slider").press("Home");
+    await expect(route.getByRole("listitem")).toHaveCount(1);
+    await start.selectOption("");
+    await expect(page.locator("path.route-line")).toHaveCount(0);
+    await assertNoHorizontalOverflow(page);
+  });
+
   test("shows every snapshot point with its provenance", async ({ page }) => {
     const issues = attachRuntimeGuards(page);
     await page.goto("/thung-rac", { waitUntil: "networkidle" });

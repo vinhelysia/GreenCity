@@ -76,7 +76,7 @@ function SearchableLots(props: ResultsProps) {
     <>
       <form key={`filters:${searchKey}`} role="search" aria-label={t("lots")} onSubmit={submit}
         onReset={() => apply({})}
-        className="grid min-w-0 grid-cols-2 items-end gap-3 text-sm font-semibold sm:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_auto]">
+        className="gc-panel gc-search grid min-w-0 grid-cols-2 items-end gap-3 text-sm font-semibold sm:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_auto]">
         <label className="col-span-2 min-w-0 sm:col-span-1">
           {t("searchLabel")}
           <input className={inputClass} name="q" type="search" maxLength={80}
@@ -346,7 +346,7 @@ function ListingCard({
   }
 
   return (
-    <li className="flex min-w-0 flex-col gap-4 rounded-2xl border border-edge bg-card p-4 [overflow-wrap:anywhere] sm:p-5">
+    <li className="gc-lift gc-reveal flex min-w-0 flex-col gap-4 rounded-2xl border border-edge bg-card p-4 [overflow-wrap:anywhere] sm:p-5">
       <div className="flex min-w-0 items-center gap-3">
         {!photoFailed && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -378,12 +378,17 @@ function ListingCard({
             {formatVnd(listing.estimatedTotalVnd, locale)}
           </strong>
         </p>
-        <p className="mt-1 text-xs leading-relaxed text-muted">
-          {tMkt("priceBand", {
-            min: formatVnd(listing.priceBandMinVnd, locale),
-            max: formatVnd(listing.priceBandMaxVnd, locale),
-          })}
-        </p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-xs leading-relaxed text-muted">
+            {tMkt("priceBand", {
+              min: formatVnd(listing.priceBandMinVnd, locale),
+              max: formatVnd(listing.priceBandMaxVnd, locale),
+            })}
+          </p>
+          {!unavailable && listing.status === "AVAILABLE" && (
+            <SaveLot id={listing.id} name={formatCategoryName(listing.categoryName, locale)} />
+          )}
+        </div>
       </div>
       <div className="flex min-h-11 flex-col items-start justify-center gap-2">
         {listing.isOwn ? (
@@ -425,4 +430,43 @@ function ListingCard({
       </div>
     </li>
   );
+}
+
+function SaveLot({ id, name }: { id: string; name: string }) {
+  const { user } = useAuth();
+  const en = useLocale() === "en";
+  const key = "greencity.savedLots:" + (user?.id ?? "guest");
+  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const sync = () => {
+      try { setSaved((localStorage.getItem(key) ?? "").split(",").includes(id)); }
+      catch { setSaved(false); }
+    };
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key, id]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 2100);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  function toggle() {
+    try {
+      const next = (localStorage.getItem(key) ?? "").split(",").filter(value => value && value !== id);
+      if (!saved) next.push(id);
+      localStorage.setItem(key, next.slice(-200).join(","));
+      setSaved(!saved);
+      setNotice(saved ? (en ? "Removed" : "Đã bỏ lưu") : (en ? "Saved on this device" : "Đã lưu trên máy này"));
+    } catch { setNotice(en ? "Storage unavailable" : "Không lưu được trên máy này"); }
+  }
+  return <div className="relative shrink-0">
+    <button type="button" className="gc-heart" aria-pressed={saved} aria-label={(en ? "Save lot " : "Lưu lô ") + name} onClick={toggle}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill={saved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8">
+        <path d="M12 21C8 18 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-6 10-10 13Z"/>
+      </svg>
+    </button>
+    <span role="status">{notice && <span className="gc-toast" key={notice}>{notice}</span>}</span>
+  </div>;
 }

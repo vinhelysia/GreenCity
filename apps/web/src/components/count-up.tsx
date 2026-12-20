@@ -69,7 +69,7 @@ export function CountUp({
 
   return (
     <span className={className}>
-      <span aria-hidden="true">
+      <span aria-hidden="true" key={value} className="count-pop inline-block min-w-0">
         {formatter.format(Number(shown.toFixed(decimals)))}
       </span>
       <span className="sr-only">{formatter.format(value)}</span>

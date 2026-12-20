@@ -300,6 +300,58 @@ describe('Points integration', () => {
     });
     expect(points.body.entries).toHaveLength(1);
     expect(points.body.entries[0].occurredAt).toEqual(expect.any(String));
+    const statement = await request(app.getHttpServer()).get('/account/statement').set('Cookie', seller.cookie).expect(200);
+    expect(statement.body).toEqual([{ id: reservationId, kind: 'SALE', amount: 2700, points: 2, date: expect.any(String) }]);
+    const buyer = await request(app.getHttpServer()).get('/account/statement').set('Cookie', adminCookie).expect(200);
+    expect(buyer.body).toContainEqual(expect.objectContaining({ id: reservationId, kind: 'PURCHASE', amount: 2700, points: 0 }));
+    await request(app.getHttpServer()).get('/account/statement').expect(401);
+  });
+
+  it('redeems the digital gift once even on concurrent requests and only after earning enough', async () => {
+    const owner = await register('gift-owner');
+    const redeem = () => request(app.getHttpServer()).post('/points/city-art')
+      .set('Cookie', owner.cookie).set('Origin', 'http://localhost:3000');
+    await redeem().expect(409);
+    const report = await createSubmittedReport(owner.userId, 'gift-owner');
+    await prisma.cleanupReport.update({ where: { id: report }, data: { latitude: 10.73333, longitude: 106.64999 } });
+    const areaCount = async () => {
+      const response = await request(app.getHttpServer()).get('/cleanup-reports/areas').expect(200);
+      const area = response.body.find((r: { x: number; y: number }) => r.x === 2132 && r.y === 214);
+      if (area) expect(Object.keys(area).sort()).toEqual(['count', 'x', 'y']);
+      return area?.count ?? 0;
+    };
+    const before = await areaCount();
+    expect((await verifyCleanup(report)).status).toBe(201);
+    expect(await areaCount()).toBe(before + 1);
+    const results = await Promise.all([redeem(), redeem()]);
+    for (const result of results) {
+      expect(result.status).toBe(201);
+      expect(result.body.balance).toBe(0);
+      expect(result.body.entries).toHaveLength(2);
+      expect(result.body.entries).toContainEqual(expect.objectContaining({ reason: 'DIGITAL_REWARD', delta: -50 }));
+    }
+  });
+
+  it('keeps private showcase drafts versioned and rejects other owners, insecure links and excessive uploads', async () => {
+    const owner = await register('gallery-owner');
+    const outsider = await register('gallery-other');
+    const id = await createMedia(owner.userId, 'gallery');
+    const image = { id, caption: 'Mobile demo' };
+    const video = { title: 'Demo', description: '', url: 'https://example.org/demo' };
+    const body = { version: 0, images: [image], videos: [video] };
+    const save = (data: unknown, cookie = owner.cookie) => request(app.getHttpServer()).post('/account/showcase')
+      .set('Origin', 'http://localhost:3000').set('Cookie', cookie).send(data as object);
+    await save(body, outsider.cookie).expect(400);
+    await save({ ...body, videos: [{ ...video, url: 'http://example.org' }] }).expect(400);
+    await save({ ...body, images: Array(6).fill(image) }).expect(400);
+    await save({ ...body, videos: Array(6).fill(video) }).expect(400);
+    await save(body).expect(201);
+    await save(body).expect(409);
+    const read = (cookie: string) => request(app.getHttpServer()).get('/account/showcase').set('Cookie', cookie).expect(200);
+    expect((await read(outsider.cookie)).body.images).toEqual([]);
+    expect((await read(owner.cookie)).body).toEqual({ ...body, version: 1 });
+    await save({ version: 1, images: [], videos: [] }).expect(201);
+    expect((await read(owner.cookie)).body).toEqual({ version: 2, images: [], videos: [] });
   });
 
   it('rejects completing the same listing twice without a duplicate ledger row', async () => {

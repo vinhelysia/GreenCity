@@ -849,12 +849,13 @@ export type GeocodeErrorCode = (typeof GEOCODE_ERROR_CODES)[number];
 export const PointReasonSchema = z.enum([
   "LISTING_COMPLETED",
   "CLEANUP_VERIFIED",
+  "DIGITAL_REWARD",
 ]);
 export type PointReason = z.infer<typeof PointReasonSchema>;
 
 export const PointEntrySchema = z.object({
   id: z.string().min(1),
-  /** Positive for an award. Negative deltas are reserved for future redemption. */
+  /** Awards are positive. Digital gift redemptions are negative. */
   delta: z.number().int(),
   reason: PointReasonSchema,
   occurredAt: z.string().datetime(),
@@ -891,3 +892,27 @@ export type RewardOffer = z.infer<typeof RewardOfferSchema>;
 /** The response body is the array itself — the catalog needs no envelope. */
 export const RewardOffersSchema = z.array(RewardOfferSchema);
 export type RewardOffers = z.infer<typeof RewardOffersSchema>;
+
+export const CITY_ART_COST = 50;
+export const ProjectShowcaseSchema = z.object({
+  version: z.number().int().nonnegative().max(2147483646),
+  images: z.array(z.object({
+    id: z.string().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/),
+    caption: z.string().trim().max(160),
+  })).max(5),
+  videos: z.array(z.object({
+    title: z.string().trim().min(1).max(120),
+    url: z.string().trim().max(2048).url().regex(/^https:\/\/[^\s/@\\?#]+(?:[/?#][^\s]*)?$/i),
+    description: z.string().trim().max(240),
+  })).max(5),
+});
+export type ProjectShowcase = z.infer<typeof ProjectShowcaseSchema>;
+
+export const StatementSchema = z.array(z.object({
+  id: z.string(),
+  kind: z.enum(["SALE", "PURCHASE", "PASS"]),
+  amount: z.number().int().positive(),
+  points: z.number().int().nonnegative(),
+  date: z.string().datetime(),
+}));
+export type Statement = z.infer<typeof StatementSchema>;

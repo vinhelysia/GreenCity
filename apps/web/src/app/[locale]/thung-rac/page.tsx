@@ -40,6 +40,7 @@ const MATERIAL_LABELS: Record<string, { vi: string; en: string }> = {
   paper: { vi: "giấy", en: "paper" },
   glass_bottles: { vi: "chai thủy tinh", en: "glass bottles" },
   plastic: { vi: "nhựa", en: "plastic" },
+  green_waste: { vi: "rác hữu cơ", en: "green waste" },
 };
 
 function materialLabel(key: string, locale: string): string {
@@ -65,14 +66,14 @@ export default async function ThungRacPage({
       ? materials.map((m) => materialLabel(m, locale)).join(", ")
       : t("materialsUnknown");
 
-  const markers: RecyclingMarker[] = RECYCLING_POINTS.map((point) => {
+  const markers: RecyclingMarker[] = RECYCLING_POINTS.map((point, index) => {
     const isContainer = point.recyclingType === "container";
     return {
       id: point.id,
       lat: point.lat,
       lon: point.lon,
       container: isContainer,
-      title: point.name ?? t("unnamed"),
+      title: point.name ?? point.operator ?? ((locale === "en" ? "Recycling point " : "Điểm tái chế ") + (index + 1)),
       typeLabel: isContainer ? t("typeContainer") : t("typeUnspecified"),
       materials: materialsText(point.materials),
       href: osmUrl(point.id),
@@ -82,6 +83,15 @@ export default async function ThungRacPage({
   return (
     <div className="min-w-0 space-y-8">
       <PageHeader title={t("title")} description={<p>{t("lede")}</p>} />
+
+      <RecyclingPointsMap
+        markers={markers}
+        label={t("mapLabel")}
+        hint={t("mapHint")}
+        materialsLabel={t("materialsLabel")}
+        viewOnOsmLabel={t("viewOnOsm")}
+        tilesUnavailableLabel={t("mapTilesUnavailable")}
+      />
 
       <section
         aria-labelledby="coverage-heading"
@@ -110,15 +120,6 @@ export default async function ThungRacPage({
           </a>
         </p>
       </section>
-
-      <RecyclingPointsMap
-        markers={markers}
-        label={t("mapLabel")}
-        hint={t("mapHint")}
-        materialsLabel={t("materialsLabel")}
-        viewOnOsmLabel={t("viewOnOsm")}
-        tilesUnavailableLabel={t("mapTilesUnavailable")}
-      />
 
       <Section id="danh-sach-diem" title={t("listTitle")} tone="ruled">
         <ul

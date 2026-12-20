@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { PointsBalance, RewardOffers } from '@greencity/shared';
+import { CITY_ART_COST, type PointsBalance, type RewardOffers } from '@greencity/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 // Tunable reward rates; adjust these values when the points policy changes.
@@ -13,6 +13,23 @@ const POINTS_RULES = {
 @Injectable()
 export class PointsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async redeemArt(userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      // Serialize debits per account. Retries of the same gift are free.
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
+      const referenceId = `city-art:${userId}`;
+      const reason = 'DIGITAL_REWARD';
+      const existing = await tx.pointEntry.findUnique({
+        where: { reason_referenceId: { reason, referenceId } },
+      });
+      if (existing) return;
+      const balance = await tx.pointEntry.aggregate({ where: { userId }, _sum: { delta: true } });
+      if ((balance._sum.delta ?? 0) < CITY_ART_COST) throw new ConflictException('Insufficient points');
+      await tx.pointEntry.create({ data: { userId, reason, referenceId, delta: -CITY_ART_COST } });
+    });
+    return this.getBalance(userId);
+  }
 
   awardListingCompleted(
     tx: Prisma.TransactionClient,
