@@ -7,12 +7,11 @@
 
   --header-height: 4rem;
 
-  /* Modern Eco Marketplace Design Tokens */
   --color-primary: #176B4D;
   --color-primary-hover: #10543C;
   --color-primary-soft: #DDEFE5;
   --color-mint-surface: #EAF6EF;
-  --color-paper: #F7F8F4;
+  --color-paper: #FBFAF5;
   --color-card: #FFFFFF;
   --color-ink: #18302A;
   --color-muted: #4F6059;
@@ -33,7 +32,7 @@
   /* Backward compatible tokens */
   --color-paper-2: #EAF6EF;
   --color-paper-3: #DDEFE5;
-  --color-rule: #DCE6E0;
+  --color-rule: #D5DBD1;
   --color-accent: #176B4D;
   --color-accent-deep: #10543C;
   --color-highlight: #F2C94C;
@@ -61,10 +60,6 @@ html {
 body {
   overflow-x: clip;
   min-height: 100dvh;
-  /* Flat paper. Two radial-gradient blooms used to sit here — one green at
-     10% 10%, one orange at 90% 80% — on every page of the site. At 3–5 % alpha
-     they were barely visible, which is the tell: cost paid, nothing bought.
-     The paper colour carries the warmth on its own. */
   background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
@@ -81,7 +76,7 @@ body {
 
 @media (max-width: 767px) {
   .home-hero:lang(en) h1 {
-    font-size: clamp(1.3rem, 6.6vw, 2.75rem);
+    font-size: clamp(1.3rem, 7.6vw, 3.5rem);
   }
 }
 
@@ -144,59 +139,69 @@ body {
   background: var(--color-paper-2);
 }
 
-/* Keep the skyline below the actions on phones and beside them on desktop. */
+/* The sky extends past the text column without adding a horizontal scrollbar. */
+.home-hero {
+  background: #eff4e7;
+  box-shadow: 0 0 0 100vmax #eff4e7;
+  clip-path: inset(0 -100vmax);
+}
+.home-skyline {
+  position: relative;
+  height: clamp(12rem, 56vw, 19rem);
+  margin: -1rem -1.5rem 0;
+}
 .home-hero-image {
-  object-position: right bottom;
   mask-image: linear-gradient(to bottom, transparent, black 28%);
 }
-
-@media (min-width: 768px) {
-  .home-hero-image {
-    object-position: 64% bottom;
-    mask-image: linear-gradient(to right, transparent 26%, black 64%);
-  }
-}
-
-/* Homepage illustration and statistics share one continuous edge. */
-.hero-spread {
-  overflow: hidden;
-  border-radius: clamp(1.25rem, 3vw, 2rem);
-  box-shadow: 0 16px 32px -25px #0f493e80;
-}
-.home-hero h1 { text-wrap: balance; }
-.hero-actions a { border-radius: .9rem; box-shadow: 0 6px 14px -9px #103e34a6; }
 .city-pin {
   position: absolute;
-  display: grid;
-  place-items: center;
-  right: 15%;
-  bottom: 16%;
-  z-index: 2;
-  border-radius: 50%;
-  filter: drop-shadow(0 6px 6px #00352845);
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  right: 8%;
+  bottom: 15%;
+  filter: drop-shadow(0 2px 3px #0b3a3030);
 }
-.city-pin::before {
-  content: "";
-  position: absolute;
-  bottom: -.25rem;
-  width: 2.8rem;
-  height: .75rem;
-  background: #efffc580;
-  border: 2px solid white;
-  border-radius: 50%;
-  z-index: -1;
+.city-pin:is(:hover, :focus-visible) span { text-decoration: underline; }
+
+@media (min-width: 768px) {
+  .home-skyline {
+    position: absolute;
+    inset: 0 auto 0 50%;
+    transform: translateX(-50%);
+    width: min(100vw, 1600px);
+    height: auto;
+    margin: 0;
+    pointer-events: none;
+  }
+  .home-hero-image {
+    max-width: 1180px;
+    margin-left: auto;
+    mask-image: linear-gradient(to right, transparent 36%, black 64%);
+  }
+  .city-pin {
+    right: 10%;
+    bottom: 18%;
+    pointer-events: auto;
+  }
 }
-.impact-ribbon { background: #0e523f; }
-.green-tool { color: #103c32; background: #def2e8; }
-.green-tool:nth-child(2) { background: #fcecd7; color: #623617; }
-.green-tool:nth-child(3) { background: #f4efcc; color: #564617; }
-.green-tool:nth-child(4) { background: #dceef3; color: #154455; }
+@media (min-width: 1280px) {
+  .home-hero-image { mask-image: linear-gradient(to right, transparent 24%, black 63%); }
+}
+@media (min-width: 1600px) {
+  .home-hero-image {
+    mask-image: linear-gradient(to right, transparent 24%, black 63%, black 88%, transparent);
+  }
+}
+@media (max-width: 359px) {
+  .hero-actions a { font-size: .8125rem; padding-inline: .5rem; }
+}
+
 .gc-panel {
   background: var(--color-card);
   border: 1px solid var(--color-edge);
-  border-radius: 1.25rem;
+  border-radius: .625rem;
   padding: clamp(1rem, 2.3vw, 1.5rem);
-  box-shadow: 0 12px 28px -24px #073e335e;
   min-width: 0;
 }
 .gc-panel summary::-webkit-details-marker { display: none; }
@@ -260,7 +265,6 @@ body {
   65% { transform: scale(1.09); }
   100% { transform: scale(1); }
 }
-@keyframes gc-float { 50% { transform: translateY(-6px); } }
 @keyframes gc-glint { from { background-position: 140% 0; } to { background-position: -40% 0; } }
 @keyframes gc-open { from { opacity: .4; transform: translateY(-8px) scaleY(.95); border-radius: 0 0 28px 28px; } }
 @keyframes gc-shake { 20%,60% { transform: translateX(-3px); } 40%,80% { transform: translateX(3px); } }
@@ -272,9 +276,6 @@ body {
     animation: gc-enter .42s var(--ease-out);
   }
   .home-hero h1 > span, .home-hero h1 + p { animation: gc-enter .48s .1s var(--ease-out) backwards; }
-  .home-hero h1 > span { background: linear-gradient(105deg,#176b4d 42%,#298059 51%,#176b4d 58%) 0/300% 100%; color: transparent; background-clip: text; animation: gc-enter .48s .1s var(--ease-out) backwards, gc-glint 2.5s .5s ease-out; }
-  .city-pin svg { animation: gc-float 2s ease-in-out 2; }
-  .city-pin::before { animation: gc-pop 1.9s ease-out 2; }
   .count-pop, .gc-heart[aria-pressed="true"] svg, input[type=checkbox]:checked, [data-testid="pickup-unread"] { animation: gc-pop .38s var(--ease-out); }
   .gc-toast { animation: gc-toast 2.1s ease both; }
   .gc-add span { transition: transform .28s var(--ease-out), border-radius .28s; }
@@ -291,7 +292,7 @@ body {
     box-shadow: 0 -40px #fac451, 24px -32px #93ddfe, -28px 30px #fead60, 56px 20px #eeed8d, -73px -39px white, 100px -42px #fb8d6d, 20px 38px #befd94, -42px -15px #fbb394, -68px 13px #8beeac;
     animation: gc-confetti .85s ease-out both;
   }
-  .green-tool, .green-tool svg, .gc-lift, .hero-actions a, .gc-action, .gc-heart, .gc-gift, .city-pin, .site-nav a {
+  .green-tool svg, .gc-lift, .hero-actions a, .gc-action, .gc-heart, .gc-gift, .city-pin, .site-nav a {
     transition: transform .32s var(--ease-out), box-shadow .32s var(--ease-out), background-color .18s, color .18s;
   }
   .gc-action:active, .gc-heart:active, .gc-gift:active, .hero-actions a:active { transform: scale(.97); }
@@ -300,11 +301,10 @@ body {
   .nav-drawer { transform-origin: top; animation: gc-open .28s var(--ease-out); }
 }
 @media (hover:hover) and (prefers-reduced-motion: no-preference) {
-  .green-tool:hover { transform: perspective(800px) translateY(-5px) rotateX(3deg) rotateY(-2deg); box-shadow: 0 16px 24px -18px #0a372c66; }
-  .green-tool:hover > svg { transform: translate(3px,-2px) rotate(-5deg) scale(1.06); }
-  .green-tool:hover span svg { transform: translateX(5px); }
+  .green-tool:hover > svg:first-child { transform: perspective(300px) rotateY(-14deg) rotate(-4deg) scale(1.06); }
+  .green-tool:hover > svg:last-child { transform: translateX(5px); }
   .gc-lift:hover, .hero-actions a:hover, .gc-action:enabled:hover, .gc-gift:enabled:hover { transform: translateY(-2px); box-shadow: 0 9px 24px -13px #114b3b55; }
-  .city-pin:hover { transform: scale(1.15); }
+  .city-pin:hover { transform: translateY(-3px); }
 }
 @media (forced-colors: active) { .home-hero h1 > span { color: CanvasText; } }
 

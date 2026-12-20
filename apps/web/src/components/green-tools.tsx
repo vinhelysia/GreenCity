@@ -43,31 +43,36 @@ const scenes = [
 ];
 
 export function GreenTools({ en }: { en: boolean }) {
-  const cards = [
-    ["/thung-rac", "map", en ? "Environmental map" : "Bản đồ môi trường",
-      en ? "Locate recycling points and areas with verified dumping reports." : "Tìm nơi nhận đồ tái chế và xem khu vực có báo cáo rác đã xác minh.", en ? "View map" : "Mở bản đồ"],
-    ["/tai-khoan", "statement", en ? "Payments" : "Thanh toán",
-      en ? "Review receipts for scrap sales, purchases and your Buyer Pass." : "Đối soát tiền mua bán phế liệu, phí gói và điểm nhận từ từng giao dịch.", en ? "View statement" : "Xem đối soát"],
-    ["/diem-thuong", "challenges", en ? "Green rewards" : "Điểm thưởng xanh",
-      en ? "Complete challenges, earn badges and spend points on digital art." : "Hoàn thành thử thách, nhận huy hiệu và đổi điểm lấy tranh số.", en ? "See challenges" : "Xem thử thách"],
-    ["/thung-rac", "route", en ? "Smart collection" : "Thu gom thông minh",
-      en ? "Choose a start and plan a short route between collection points." : "Chọn nơi xuất phát để sắp xếp các điểm thu gom gần nhau trên cùng một tuyến.", en ? "Plan a route" : "Lập lộ trình"],
+  const tools = [
+    ["/thung-rac", "map", scenes[0], en ? "Recycling map" : "Bản đồ tái chế",
+      en ? "Find a drop-off point or check local dumping reports." : "Tìm nơi nhận đồ tái chế và xem các điểm rác đã xác minh."],
+    ["/thung-rac", "route", scenes[3], en ? "Plan a collection route" : "Lập lộ trình thu gom",
+      en ? "Choose a starting point and the stops you want to visit." : "Chọn nơi xuất phát và các điểm cần ghé trên đường."],
+    ["/tai-khoan", "statement", scenes[1], en ? "Receipts and payments" : "Đối soát giao dịch",
+      en ? "Check what you paid or received for each order." : "Xem số tiền đã trả hoặc đã nhận trên từng biên nhận."],
+    ["/diem-thuong", "challenges", scenes[2], en ? "Challenges and badges" : "Thử thách và huy hiệu",
+      en ? "See how close you are to your next badge." : "Xem bạn còn cần làm gì để nhận huy hiệu tiếp theo."],
   ] as const;
+
   return (
-    <section aria-labelledby="green-tools" className="min-w-0">
+    <section aria-labelledby="green-tools" className="min-w-0 lg:border-l lg:border-rule lg:pl-12">
       <h2 id="green-tools" className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-        {en ? "Explore GreenCity" : "Khám phá GreenCity"}
+        {en ? "Tools" : "Công cụ"}
       </h2>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map(([pathname, hash, title, detail, action], i) => (
-          <Link key={hash} href={{ pathname, hash }} className="green-tool group relative flex min-w-0 flex-col rounded-3xl p-5">
-            <svg aria-hidden="true" viewBox="0 0 120 100" className="mb-4 h-20 w-24 self-start">{scenes[i]}</svg>
-            <h3 className="font-display text-lg font-extrabold leading-tight tracking-tight">{title}</h3>
-            <p className="mb-5 mt-2 text-sm leading-relaxed text-ink/90">{detail}</p>
-            <span className="mt-auto flex items-center gap-2 text-sm font-bold">{action}<IconArrowRight className="h-4 w-4"/></span>
-          </Link>
+      <ul className="mt-2 divide-y divide-rule">
+        {tools.map(([pathname, hash, scene, title, detail]) => (
+          <li key={hash}>
+            <Link href={{ pathname, hash }} className="green-tool group flex items-center gap-3 py-4 sm:gap-4">
+              <svg aria-hidden="true" viewBox="0 0 120 100" className="w-14 shrink-0 sm:w-16">{scene}</svg>
+              <div className="flex-1">
+                <h3 className="font-display text-lg font-bold leading-tight tracking-tight group-hover:text-primary">{title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{detail}</p>
+              </div>
+              <IconArrowRight className="h-4 w-4 shrink-0 text-primary" />
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

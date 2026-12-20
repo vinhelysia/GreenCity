@@ -125,8 +125,8 @@ export function SiteNav() {
                   "flex items-center gap-3 whitespace-nowrap rounded-lg px-3.5 py-2.5 text-base font-medium transition-colors duration-quick ease-out",
                   "min-h-11 lg:px-1.5 lg:py-2 lg:text-[13px] xl:px-2 xl:text-sm",
                   active
-                    ? "bg-primary-soft text-primary font-semibold"
-                    : "text-muted hover:bg-mint-surface hover:text-ink",
+                    ? "bg-primary-soft text-primary font-semibold lg:bg-transparent lg:underline lg:decoration-2 lg:underline-offset-[9px]"
+                    : "text-muted hover:bg-mint-surface hover:text-ink lg:hover:bg-transparent lg:hover:text-primary",
                 ].join(" ")}
               >
                 <EcoMorphIcon icon={NAV_ICONS[key]} className="h-5 w-5 shrink-0 lg:hidden" />

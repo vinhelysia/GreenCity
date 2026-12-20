@@ -19,7 +19,7 @@ function LanguageSwitcherFallback() {
 export function SiteHeader() {
   return (
     <header className="site-header sticky top-0 z-50 border-b border-edge bg-card">
-      <div className="mx-auto flex h-[var(--header-height,4rem)] w-full max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 min-[1400px]:max-w-7xl">
+      <div className="mx-auto flex h-[var(--header-height,4rem)] w-full max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 min-[1400px]:has-[.header-admin]:max-w-7xl">
         <Link
           href="/"
           className="group inline-flex shrink-0 items-center gap-1.5 rounded-lg text-ink transition-transform hover:scale-[1.01]"

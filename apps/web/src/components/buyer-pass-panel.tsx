@@ -419,12 +419,12 @@ export function BuyerPassPanel({
     if (authStatus === "unauthenticated") {
       return (
         <>
-          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
+          <p className="text-sm leading-relaxed text-muted md:flex-1">
             {tSub("desc")}
           </p>
           <AuthEntryLink
             href="/dang-nhap"
-            className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline"
           >
             {tMkt("loginToBuyPass")} &rarr;
           </AuthEntryLink>
@@ -440,7 +440,7 @@ export function BuyerPassPanel({
   return (
     <section
       aria-labelledby="buyer-pass-heading"
-      className="min-w-0 rounded-2xl border border-edge bg-mint-surface px-4 py-3 sm:px-5 sm:py-4"
+      className={`min-w-0 border-y border-rule py-3 ${authStatus === "unauthenticated" ? "md:flex md:items-center md:gap-5" : ""}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2
@@ -450,7 +450,11 @@ export function BuyerPassPanel({
         >
           {tSub("title")}
         </h2>
-        {!active && <EcoBadge variant="primary">{tSub("duration")}</EcoBadge>}
+        {!active && (
+          <span className="text-sm font-semibold text-primary">
+            {authStatus === "unauthenticated" ? tMkt("passPrice") : tSub("duration")}
+          </span>
+        )}
       </div>
       {body()}
     </section>

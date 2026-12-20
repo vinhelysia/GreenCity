@@ -76,7 +76,7 @@ function SearchableLots(props: ResultsProps) {
     <>
       <form key={`filters:${searchKey}`} role="search" aria-label={t("lots")} onSubmit={submit}
         onReset={() => apply({})}
-        className="gc-panel gc-search grid min-w-0 grid-cols-2 items-end gap-3 text-sm font-semibold sm:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_auto]">
+        className="gc-search grid min-w-0 grid-cols-2 items-end gap-3 text-sm font-semibold sm:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_auto]">
         <label className="col-span-2 min-w-0 sm:col-span-1">
           {t("searchLabel")}
           <input className={inputClass} name="q" type="search" maxLength={80}
@@ -229,7 +229,7 @@ function ListingResults({ filters, eligible, refreshSubscription }: ResultsProps
       </h2>
       <div className="min-w-0">
         {state.status === "loading" ? (
-          <div role="status" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div role="status" className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
             <span className="sr-only">{tCommon("loading")}</span>
             <div className="skeleton h-64 w-full" />
             <div className="skeleton h-64 w-full" />
@@ -252,7 +252,7 @@ function ListingResults({ filters, eligible, refreshSubscription }: ResultsProps
           />
         ) : (
           <>
-            <ul className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
               {state.data.map((listing) => (
                 <ListingCard
                   key={listing.id}
@@ -346,7 +346,7 @@ function ListingCard({
   }
 
   return (
-    <li className="gc-lift gc-reveal flex min-w-0 flex-col gap-4 rounded-2xl border border-edge bg-card p-4 [overflow-wrap:anywhere] sm:p-5">
+    <li className="gc-reveal flex min-w-0 flex-col gap-4 border-t border-rule py-5 [overflow-wrap:anywhere]">
       <div className="flex min-w-0 items-center gap-3">
         {!photoFailed && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -359,7 +359,7 @@ function ListingCard({
             }
             loading="lazy"
             onError={() => setPhotoFailed(true)}
-            className="h-20 w-20 shrink-0 rounded-lg bg-mint-surface object-cover lg:h-24 lg:w-24"
+            className="h-24 w-24 shrink-0 rounded-md bg-mint-surface object-cover lg:h-28 lg:w-28"
           />
         )}
         <div className="min-w-0">
@@ -371,7 +371,7 @@ function ListingCard({
           </p>
         </div>
       </div>
-      <div className="mt-auto border-t border-rule pt-3 tabular-nums">
+      <div className="mt-auto tabular-nums">
         <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-muted">
           {tMkt("estimatedTotal")}
           <strong className="font-display text-xl font-extrabold text-ink">
@@ -398,7 +398,7 @@ function ListingCard({
         ) : authStatus === "unauthenticated" ? (
           <AuthEntryLink
             href="/dang-nhap"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-edge bg-mint-surface px-3 py-2 text-sm font-semibold text-primary hover:border-primary"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary/40 px-3 py-2 text-sm font-semibold text-primary hover:border-primary hover:bg-mint-surface"
           >
             {tMkt("loginToReserve")}
           </AuthEntryLink>

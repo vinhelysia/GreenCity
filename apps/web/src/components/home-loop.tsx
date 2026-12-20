@@ -15,14 +15,12 @@ export function HomeLoop() {
   ];
 
   return (
-    <ol className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <ol className="mt-4 divide-y divide-rule">
       {stages.map((stage) => (
-        <li key={stage.n} className="min-w-0 rounded-lg border border-edge bg-card p-5">
-          <span aria-hidden="true" className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-mint-surface text-primary">
-            <EcoMorphIcon icon={stage.icon} className="h-5 w-5" />
-          </span>
-          <h3 className="mt-4 font-display text-lg font-bold tracking-tight text-ink">{stage.title}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-muted">{stage.body}</p>
+        <li key={stage.n} className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 py-3 sm:grid-cols-[auto_10rem_1fr]">
+          <EcoMorphIcon icon={stage.icon} className="mt-0.5 h-5 w-5 text-primary" />
+          <h3 className="text-sm font-bold leading-6 text-ink">{stage.title}</h3>
+          <p className="col-start-2 text-sm leading-6 text-muted sm:col-start-auto">{stage.body}</p>
         </li>
       ))}
     </ol>

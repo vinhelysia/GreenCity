@@ -1,16 +1,15 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type {
   HomeStats,
   MarketplaceListing,
   PublicCleanupReport,
 } from "@greencity/shared";
 import { CountUp } from "@/components/count-up";
-import { IconDumpster, IconPackage, IconPoints, IconShieldCheck } from "./eco-icons";
+import { IconArrowRight, IconPackage } from "./eco-icons";
 import { EmptyState } from "@/components/empty-state";
-import { Section } from "@/components/section";
 import { Link } from "@/i18n/routing";
 import {
   fetchHomeStats,
@@ -42,23 +41,22 @@ export function HomeImpact() {
   }, [t]);
 
   return (
-    <section id="tac-dong" aria-label={t("impact")} className="impact-ribbon px-2 py-6 text-white sm:px-6">
+    <section id="tac-dong" aria-label={t("impact")} className="border-t border-rule py-6">
       {state.status === "error" ? (
-        <p role="alert" className="text-sm text-white">{state.message}</p>
+        <p role="alert" className="text-sm text-muted">{state.message}</p>
       ) : (
-        <dl className="grid grid-cols-2 gap-y-6 md:grid-cols-4" aria-busy={state.status === "loading"}>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-4" aria-busy={state.status === "loading"}>
           {([
-            ["availableListings", "available", IconPackage],
-            ["scrapWeightKg", "weight", IconDumpster],
-            ["verifiedCleanupReports", "verified", IconShieldCheck],
-            ["totalPointsAwarded", "points", IconPoints],
-          ] as const).map(([field, label, Icon]) => (
-            <div key={field} className="flex min-w-0 flex-col-reverse justify-end gap-1 border-white/20 px-2 text-center even:border-l md:[&:not(:first-child)]:border-l">
-              <dt className="text-xs font-medium text-white/90 sm:text-sm">{t(label)}</dt>
-              <dd className="flex items-center justify-center gap-2 font-display text-2xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl">
-                <Icon className="h-6 w-6 shrink-0 text-[#d0f38d]" />
+            ["availableListings", "available"],
+            ["scrapWeightKg", "weight"],
+            ["verifiedCleanupReports", "verified"],
+            ["totalPointsAwarded", "points"],
+          ] as const).map(([field, label]) => (
+            <div key={field} className="flex min-w-0 flex-col-reverse justify-end gap-1">
+              <dt className="text-xs font-medium text-muted sm:text-sm">{t(label)}</dt>
+              <dd className="text-primary font-display text-2xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere] sm:text-3xl">
                 {state.status === "loading"
-                  ? <span aria-hidden="true" className="skeleton mx-auto block h-9 w-20" />
+                  ? <span aria-hidden="true" className="skeleton block h-9 w-20" />
                   : <CountUp value={state.data[field]} />}
               </dd>
             </div>
@@ -69,7 +67,7 @@ export function HomeImpact() {
   );
 }
 
-export function HomeHighlights() {
+export function HomeHighlights({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const tHome = useTranslations("home");
   const tHighlights = useTranslations("home.highlights");
@@ -117,134 +115,111 @@ export function HomeHighlights() {
   }, [tHighlights]);
 
   return (
-    <div className="min-w-0">
-      <Section
-        id="tin-dang-noi-bat"
-        title={locale === "en" ? "Available on Marketplace" : "Đang bán trên chợ"}
-        tone="ruled"
-        lede={tHome("prop3")}
-      >
-        <div role="status" aria-live="polite" className="min-w-0">
+    <>
+      <section id="tin-dang-noi-bat" aria-labelledby="lots-heading" className="py-8 sm:py-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4">
+          <h2 id="lots-heading" className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            {tHighlights("verifiedListings")}
+          </h2>
+          <Link href="/cho-online" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary underline-offset-4 hover:underline">
+            {tHome("exploreMarketplace")} <IconArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div role="status" aria-live="polite">
           {listingsState.status === "loading" ? (
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-edge bg-rule sm:grid-cols-2"
-            >
-              <div className="skeleton h-28 w-full" />
-              <div className="skeleton h-28 w-full" />
+            <div aria-hidden="true" className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-4">
+              {[1, 2, 3, 4].map((item) => <div key={item} className="skeleton aspect-[5/3] mb-24" />)}
             </div>
           ) : listingsState.status === "error" ? (
-            <EmptyState
-              testId="featured-listings-error"
-              title={listingsState.message}
-              description={tHighlights("loadErrorDescription")}
-            />
+            <EmptyState testId="featured-listings-error" title={listingsState.message}
+              description={tHighlights("loadErrorDescription")} />
           ) : listingsState.data.length === 0 ? (
-            <EmptyState
-              testId="featured-listings-empty"
-              title={locale === "en" ? "No listings available" : "Chưa có tin đăng nào"}
-              description={tHighlights("noListings")}
-            />
+            <EmptyState testId="featured-listings-empty" title={tHighlights("noListings")}
+              description={tHome("prop3")} />
           ) : (
-            <div className="min-w-0 space-y-5">
-              <ul className="grid min-w-0 grid-cols-1 gap-px overflow-hidden rounded-md border border-edge bg-rule sm:grid-cols-2">
-                {listingsState.data.slice(0, 4).map((listing) => (
-                  <li
-                    key={listing.id}
-                    className="flex min-w-0 flex-col justify-between gap-3 bg-paper p-5"
-                  >
-                    <div className="min-w-0">
-                      <h3 className="font-display text-lg font-semibold tracking-tight text-ink">
-                        {formatCategoryName(listing.categoryName, locale)}
-                      </h3>
-                      <p className="mt-1 text-sm tabular-nums text-muted">
-                        {formatNumber(listing.estimatedWeightKg, locale)} kg ·{" "}
-                        {formatVnd(listing.buyerPricePerKgVnd, locale)}
-                        {tCommon("perKg")}
-                      </p>
-                    </div>
-                    <p className="font-display text-xl font-bold tabular-nums text-warm-600">
-                      {formatVnd(listing.estimatedTotalVnd, locale)}
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-6 md:grid-cols-4">
+              {listingsState.data.slice(0, 4).map((listing) => (
+                <li key={listing.id} className="min-w-0">
+                  <Link href={{ pathname: "/cho-online", query: { q: formatCategoryName(listing.categoryName, locale) } }}
+                    className="group block [overflow-wrap:anywhere]">
+                    <LotPhoto id={listing.id} />
+                    <h3 className="mt-3 flex justify-between gap-1 font-display text-lg font-bold leading-tight tracking-tight text-ink group-hover:text-primary sm:text-xl">
+                      {formatCategoryName(listing.categoryName, locale)}
+                      <IconArrowRight className="mt-1 h-4 w-4 shrink-0 -rotate-45 text-primary" />
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed tabular-nums text-muted sm:text-sm">
+                      {formatNumber(listing.estimatedWeightKg, locale)} kg ·{" "}
+                      {formatVnd(listing.buyerPricePerKgVnd, locale)}{tCommon("perKg")}
                     </p>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/cho-online"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
-              >
-                {locale === "en" ? "View all on Marketplace →" : "Xem tất cả trên Chợ online →"}
-              </Link>
-            </div>
-          )}
-        </div>
-      </Section>
-
-      <Section
-        id="diem-rac-da-don"
-        title={locale === "en" ? "Verified Dumping Sites" : "Điểm rác đã được xác minh"}
-        tone="ruled"
-        lede={
-          locale === "en"
-            ? "Citizens submit photo evidence, which management verifies against local reports."
-            : "Người dân gửi ảnh, ban quản lý đối chiếu và xác nhận là có thật. Việc thu gom do đơn vị vệ sinh của địa phương thực hiện, GreenCity chưa điều phối phần đó."
-        }
-        className="mt-12 sm:mt-16"
-      >
-        <div role="status" aria-live="polite" className="min-w-0">
-          {cleanupState.status === "loading" ? (
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              <div className="skeleton h-56 w-full" />
-              <div className="skeleton h-56 w-full" />
-              <div className="skeleton h-56 w-full" />
-            </div>
-          ) : cleanupState.status === "error" ? (
-            <EmptyState
-              testId="public-cleanup-reports-error"
-              title={cleanupState.message}
-              description={tHighlights("loadErrorDescription")}
-            />
-          ) : cleanupState.data.length === 0 ? (
-            <EmptyState
-              testId="public-cleanup-reports-empty"
-              title={locale === "en" ? "No verified reports yet" : "Chưa có báo cáo nào được xác minh"}
-              description={tHighlights("noReports")}
-            />
-          ) : (
-            <ul className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2">
-              {cleanupState.data.slice(0, 2).map((report) => {
-                const place = [report.district, report.city]
-                  .filter(Boolean)
-                  .join(", ");
-                return (
-                  <li key={report.id} className="min-w-0">
-                    <div className="aspect-[4/3] w-full overflow-hidden rounded-md border border-edge bg-paper-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`/api${report.photoPath}`}
-                        alt=""
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <p className="mt-3 text-sm font-medium leading-relaxed text-ink">
-                      {report.description}
+                    <p className="mt-1 text-base font-bold tabular-nums text-primary">
+                      <span className="sr-only">{tHighlights("estimate")} </span>
+                      ≈ {formatVnd(listing.estimatedTotalVnd, locale)}
                     </p>
-                    <p className="mt-1 text-xs text-muted">
-                      {place ? `${place} · ` : ""}
-                      {locale === "en" ? "verified " : "xác minh "}
-                      {formatDate(report.verifiedAt, locale)}
-                    </p>
-                  </li>
-                );
-              })}
+                  </Link>
+                </li>
+              ))}
             </ul>
           )}
         </div>
-      </Section>
+      </section>
+
+      <div className="grid gap-10 border-t border-rule py-10 lg:grid-cols-[1.3fr_1fr] lg:gap-16 lg:py-14">
+        <section id="diem-rac-da-don" aria-labelledby="reports-heading" className="min-w-0">
+          <h2 id="reports-heading" className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            {tHighlights("verifiedReports")}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{tHighlights("reportsNote")}</p>
+          <div role="status" aria-live="polite" className="mt-5">
+            {cleanupState.status === "loading" ? (
+              <div aria-hidden="true" className="grid grid-cols-2 gap-5">
+                <div className="skeleton aspect-[4/3]" />
+                <div className="skeleton aspect-[4/3]" />
+              </div>
+            ) : cleanupState.status === "error" ? (
+              <EmptyState testId="public-cleanup-reports-error" title={cleanupState.message}
+                description={tHighlights("loadErrorDescription")} />
+            ) : cleanupState.data.length === 0 ? (
+              <EmptyState testId="public-cleanup-reports-empty" title={tHighlights("noReports")}
+                description={tHome("communityDesc")} />
+            ) : (
+              <ul className="grid gap-5 sm:grid-cols-2">
+                {cleanupState.data.slice(0, 2).map((report) => {
+                  const place = [report.district, report.city].filter(Boolean).join(", ");
+                  return (
+                    <li key={report.id} className="min-w-0 [overflow-wrap:anywhere]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={`/api${report.photoPath}`} alt="" loading="lazy"
+                        className="aspect-[4/3] w-full rounded-md bg-paper-3 object-cover" />
+                      <p className="mt-3 text-sm font-medium leading-relaxed">{report.description}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {place ? `${place} · ` : ""}
+                        {tHighlights("verifiedOn", { date: formatDate(report.verifiedAt, locale) })}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
+        {children}
+      </div>
+    </>
+  );
+}
+
+function LotPhoto({ id }: { id: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return (
+    <div className="grid aspect-[5/3] place-items-center overflow-hidden rounded-md bg-paper-2">
+      {unavailable ? (
+        <IconPackage className="h-9 w-9 text-primary" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`/api/marketplace/listings/${id}/photo`} alt="" loading="lazy"
+          onError={() => setUnavailable(true)}
+          className="h-full min-h-0 w-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
+      )}
     </div>
   );
 }
