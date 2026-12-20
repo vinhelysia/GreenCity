@@ -127,6 +127,43 @@ async function installApiMock(page: Page, handler: MockHandler): Promise<void> {
 }
 
 test.describe("Cursor pagination UI @core", () => {
+  test("search keeps decimal weight and price filters through pagination, clear and back", async ({ page }) => {
+    const queries: Record<string, string>[] = [];
+    await installApiMock(page, ({ path, query }) => {
+      if (path === "/api/auth/me") return reply({ error: { code: "UNAUTHORIZED", message: "anonymous" } }, 401);
+      if (path !== "/api/marketplace/listings") return null;
+      queries.push(query);
+      if (!query.q) return reply({ listings: [listing("initial", "All lots")] });
+      if (query.q === "none") return reply({ listings: [] });
+      return query.cursor
+        ? reply({ listings: [listing("second", "Second PET lot")] })
+        : reply({ listings: [listing("first", "First PET lot")], nextCursor: "pet-cursor" });
+    });
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.goto("/en/marketplace", { waitUntil: "networkidle" });
+    const form = page.getByRole("search");
+    await form.getByLabel("Material").fill("PET");
+    await form.getByLabel("Min. kg").fill("1,5");
+    await form.getByLabel("Max. VND/kg").fill("1500");
+    await form.getByRole("button", { name: "Search" }).click();
+    await page.getByTestId("marketplace-listings-load-more").click();
+    await expect(page.getByText("Second PET lot")).toBeVisible();
+    await expect(form).toHaveCount(1);
+    await expect(page.getByText("All lots")).toHaveCount(0);
+    expect(queries.at(-1)).toEqual({ q: "PET", minWeightKg: "1.5", maxPricePerKgVnd: "1500", cursor: "pet-cursor" });
+    await form.getByRole("button", { name: "Clear filters" }).click();
+    await expect(page.getByText("All lots")).toBeVisible();
+    await page.goBack();
+    await expect(form.getByLabel("Material")).toHaveValue("PET");
+    await expect(page.getByText("First PET lot")).toBeVisible();
+    await form.getByLabel("Material").fill("none");
+    await form.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByText("No matching lots")).toBeVisible();
+    await form.getByLabel("Min. kg").fill("-1");
+    await form.getByRole("button", { name: "Search" }).click();
+    await expect(form.getByRole("alert")).toBeVisible();
+  });
+
   test("losing a reservation on page two preserves the notice and the other lots", async ({ page }) => {
     let firstPageLoads = 0;
     await installApiMock(page, ({ path, query }) => {

@@ -10,6 +10,9 @@ import {
   ScrapRequestListSchema,
   type ScrapRequestList,
   MarketplaceListingListSchema,
+  type MarketplaceQuery,
+  PickupUpdatesSchema,
+  type PickupUpdates,
   AdminListingListSchema,
   ReservationDetailSchema,
   ReserveListingResponseSchema,
@@ -67,11 +70,14 @@ export type RecentItemsOptions = {
   limit?: number;
 };
 
-function buildPaginationQuery(options?: PaginationOptions): string {
+function buildPaginationQuery(options?: Partial<MarketplaceQuery>): string {
   if (!options) return "";
   const query = new URLSearchParams();
   if (options.limit !== undefined) query.set("limit", String(options.limit));
   if (options.cursor !== undefined) query.set("cursor", options.cursor);
+  if (options.q) query.set("q", options.q);
+  if (options.minWeightKg !== undefined) query.set("minWeightKg", String(options.minWeightKg));
+  if (options.maxPricePerKgVnd !== undefined) query.set("maxPricePerKgVnd", String(options.maxPricePerKgVnd));
   const serialized = query.toString();
   return serialized ? `?${serialized}` : "";
 }
@@ -496,7 +502,7 @@ export async function fetchRewardOffers(): Promise<ApiResult<RewardOffers>> {
 }
 
 /** GET /api/marketplace/listings — public. */
-export async function fetchMarketplaceListings(options?: PaginationOptions): Promise<
+export async function fetchMarketplaceListings(options?: Partial<MarketplaceQuery>): Promise<
   ApiResult<MarketplaceListingList>
 > {
   const result = await apiFetch<unknown>(
@@ -630,6 +636,14 @@ export async function fetchMyCleanupReports(
   );
   if (!result.ok) return result;
   const parsed = CleanupReportListSchema.safeParse(result.data);
+  if (!parsed.success) return invalidResponse(result.status);
+  return { ok: true, data: parsed.data, status: result.status };
+}
+
+export async function fetchPickupUpdates(): Promise<ApiResult<PickupUpdates>> {
+  const result = await apiFetch<unknown>("/api/account/pickup-updates", { cache: "no-store" });
+  if (!result.ok) return result;
+  const parsed = PickupUpdatesSchema.safeParse(result.data);
   if (!parsed.success) return invalidResponse(result.status);
   return { ok: true, data: parsed.data, status: result.status };
 }

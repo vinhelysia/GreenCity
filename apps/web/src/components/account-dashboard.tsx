@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { Section } from "@/components/section";
 import { SignInRequired } from "@/components/sign-in-required";
 import { AccountReservationDetails } from "@/components/reservation-details";
+import { usePickupUpdates } from "@/components/providers";
 import { GoogleAuthButton } from "@/components/google-auth-button";
 import { Link } from "@/i18n/routing";
 import {
@@ -27,7 +28,7 @@ import {
   fetchMyScrapRequests,
   fetchSubscriptionState,
 } from "@/lib/api";
-import { formatCategoryName, formatDate, formatNumber, formatVnd } from "@/lib/format";
+import { formatCategoryName, formatDate, formatDateTime, formatNumber, formatVnd } from "@/lib/format";
 
 const DASHBOARD_LIMIT = 5;
 
@@ -146,6 +147,54 @@ export function AccountDashboard() {
   );
 }
 
+function PickupInbox() {
+  const { updates, failed, markRead, retry } = usePickupUpdates();
+  const locale = useLocale();
+  const t = useTranslations("pickup");
+  const tCommon = useTranslations("common");
+  if (!updates.length && !failed) return null;
+
+  return (
+    <section aria-labelledby="pickup-heading" data-testid="pickup-inbox" className="min-w-0 rounded-2xl border border-edge bg-card px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id="pickup-heading" className="font-display text-xl font-bold text-ink">{t("title")}</h2>
+        {updates.some((row) => row.unread) && (
+          <button type="button" onClick={() => markRead()} className="min-h-11 text-sm font-semibold text-primary hover:underline">
+            {t("markAll")}
+          </button>
+        )}
+      </div>
+      {failed && (
+        <p role="status" className="text-sm text-muted">
+          {t("error")}{" "}
+          <button type="button" onClick={retry} className="min-h-11 font-semibold text-primary hover:underline">{tCommon("retry")}</button>
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-rule">
+        {updates.map((row) => (
+          <li key={row.reservationId}>
+            <Link
+              href={{ pathname: "/tai-khoan", query: { reservation: row.reservationId }, hash: "pickup-detail" }}
+              onClick={() => markRead(row.reservationId)}
+              className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md py-3 text-sm hover:bg-mint-surface"
+            >
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {row.unread && <span className="mr-2 rounded-full bg-primary-soft px-2 py-1 text-xs font-bold text-primary">{t("new")}</span>}
+                <strong>{formatCategoryName(row.categoryName, locale)}</strong>
+                {" · "}{t(row.status)}
+                {row.scheduledAt && <time dateTime={row.scheduledAt} className="mt-1 block text-primary">{formatDateTime(row.scheduledAt, locale)}</time>}
+              </span>
+              <time className="text-xs tabular-nums text-muted" dateTime={row.updatedAt}>
+                {t("updated", { time: formatDateTime(row.updatedAt, locale) })}
+              </time>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function AuthenticatedAccountDashboard({
   user,
   clearSessionAndRedirect,
@@ -254,6 +303,7 @@ function AuthenticatedAccountDashboard({
   return (
     <div data-testid="account-dashboard" className="min-w-0 space-y-10">
       <AccountReservationDetails />
+      <PickupInbox />
       <Section id="account-profile" title={tAccount("profileTitle")} tone="open">
         {/* No card: the Section already bounds this, and identity reads better
             as a heading with details under it than as a boxed record. */}

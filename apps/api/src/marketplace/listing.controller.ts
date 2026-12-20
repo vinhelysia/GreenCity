@@ -1,7 +1,7 @@
 import { Controller, Get, Header, Param, Post, Query, Req, Res } from '@nestjs/common';
 import {
-  PaginationQuerySchema,
-  type PaginationQuery,
+  MarketplaceQuerySchema,
+  type MarketplaceQuery,
 } from '@greencity/shared';
 import type { Request, Response } from 'express';
 import { loadEnv } from '../config/env';
@@ -24,13 +24,14 @@ export class ListingController {
   @Public()
   @Get('listings')
   async list(
-    @Query(new ZodValidationPipe(PaginationQuerySchema))
-    query: PaginationQuery,
+    @Query(new ZodValidationPipe(MarketplaceQuerySchema))
+    query: MarketplaceQuery,
     @Req() req: Request,
   ) {
     const pagination = parsePaginationQuery(query);
     const viewerId = await this.resolveOptionalViewerId(req);
-    return this.listings.list(viewerId, pagination);
+    const { q, minWeightKg, maxPricePerKgVnd } = query;
+    return this.listings.list(viewerId, pagination, { q, minWeightKg, maxPricePerKgVnd });
   }
 
   /** Photo visibility follows the listing, not the underlying asset's ownership. */

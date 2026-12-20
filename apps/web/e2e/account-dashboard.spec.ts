@@ -43,6 +43,7 @@ type ApiCall = { path: string; search: string; method: string };
 function accountRoutes(overrides: Record<string, Reply> = {}): Record<string, Reply> {
   return {
     [ME_PATH]: { status: 200, json: SESSION },
+    "/api/account/pickup-updates": { status: 200, json: { userId: SESSION.user.id, updates: [] } },
     [DETAIL_PATH]: { status: 200, json: {
       id: "reservation-account-e2e", listingId: "listing-account-e2e", status: "COMPLETED",
       categoryName: "Giấy carton", estimatedWeightKg: 12.5, estimatedTotalVnd: 37500,
@@ -190,8 +191,9 @@ async function installApiMock(
 ): Promise<void> {
   await page.exposeFunction("__gcAccountApiCall", (call: ApiCall) => {
     calls.push(call);
+    return table[`${call.path}${call.search}`] ?? table[call.path];
   });
-  await page.addInitScript((routes: Record<string, Reply>) => {
+  await page.addInitScript(() => {
     const original = window.fetch.bind(window);
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const href =
@@ -204,9 +206,9 @@ async function installApiMock(
       const method = (
         init?.method ?? (input instanceof Request ? input.method : "GET")
       ).toUpperCase();
-      await (
+      const hit = await (
         window as unknown as {
-          __gcAccountApiCall: (call: ApiCall) => Promise<void>;
+          __gcAccountApiCall: (call: ApiCall) => Promise<Reply | undefined>;
         }
       ).__gcAccountApiCall({
         path: url.pathname,
@@ -214,17 +216,56 @@ async function installApiMock(
         method,
       });
 
-      const hit = routes[`${url.pathname}${url.search}`] ?? routes[url.pathname];
       if (!hit) return original(input, init);
       return new Response(JSON.stringify(hit.json), {
         status: hit.status,
         headers: { "Content-Type": "application/json" },
       });
     };
-  }, table);
+  });
 }
 
 test.describe("Account dashboard", () => {
+  test("pickup alerts open the private order and remember read versions per account", async ({ page }) => {
+    const pickup = {
+      reservationId: "reservation-account-e2e",
+      categoryName: "Giấy carton",
+      status: "COMPLETED",
+      scheduledAt: null,
+      updatedAt: CREATED_AT,
+    };
+    const feed = { userId: SESSION.user.id, updates: [pickup] };
+    const routes = accountRoutes({
+      "/api/account/pickup-updates": { status: 200, json: feed },
+    });
+    await installApiMock(page, routes, []);
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.goto("/en/account", { waitUntil: "networkidle" });
+    const unread = page.getByTestId("pickup-unread");
+    const inbox = page.getByTestId("pickup-inbox");
+    await expect(unread).toHaveText("1");
+    await expect(inbox).toContainText("Pickup completed");
+    await inbox.getByRole("link", { name: /Cardboard/ }).click();
+    await expect(page.getByTestId("account-reservation-detail")).toContainText(pickup.reservationId);
+    await expect(unread).toHaveCount(0);
+    await page.goto("/tai-khoan", { waitUntil: "networkidle" });
+    await expect(inbox).toContainText("Đã thu gom");
+    await expect(unread).toHaveCount(0);
+    // Another participant on the same device has their own unread state.
+    feed.userId = "second-account";
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(inbox).not.toContainText("Đã thu gom");
+    await expect(unread).toHaveCount(0);
+    routes[ME_PATH] = { status: 200, json: { user: { ...SESSION.user, id: feed.userId } } };
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(unread).toHaveText("1");
+    await inbox.getByRole("button", { name: "Đánh dấu tất cả đã đọc" }).click();
+    await expect(unread).toHaveCount(0);
+    pickup.updatedAt = "2026-08-10T08:00:00.000Z";
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(unread).toHaveText("1");
+  });
+
   for (const sample of [
     { name: "pending", step: 0, status: "RESERVED", scheduledAt: null },
     { name: "scheduled", step: 1, status: "RESERVED", scheduledAt: CREATED_AT },

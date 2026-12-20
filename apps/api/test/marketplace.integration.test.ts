@@ -173,6 +173,35 @@ describe('Marketplace integration', () => {
     };
   }
 
+  it('filters before pagination, matches translated names and validates price and weight', async () => {
+    const one = await createAvailableListing('search-first');
+    const two = await createAvailableListing('search-second');
+    const browse = (query: Record<string, string | number>) =>
+      request(app.getHttpServer()).get('/marketplace/listings').query(query);
+    const filters = { q: categoryName.toUpperCase(), minWeightKg: '2,0', maxPricePerKgVnd: 1500, limit: 1 };
+    const first = await browse(filters).expect(200);
+    expect(first.body.listings).toHaveLength(1);
+    expect(first.body.nextCursor).toEqual(expect.any(String));
+    const second = await browse({ ...filters, cursor: first.body.nextCursor }).expect(200);
+    expect([first.body.listings[0].id, second.body.listings[0].id].sort())
+      .toEqual([one.listingId, two.listingId].sort());
+    expect(second.body.nextCursor).toBeUndefined();
+    for (const filter of [{ minWeightKg: '2.01' }, { maxPricePerKgVnd: 1499 }, { q: 'not-' + suffix }]) {
+      expect((await browse({ ...filters, ...filter }).expect(200)).body.listings).toEqual([]);
+    }
+    const invalid: Record<string, string>[] = [
+      { q: 'a'.repeat(81) }, { minWeightKg: '0' }, { maxPricePerKgVnd: '10.1' },
+    ];
+    for (const input of invalid) {
+      await browse(input).expect(400);
+    }
+    await prisma.marketplaceListing.update({ where: { id: one.listingId }, data: { categoryName: 'Giấy carton' } });
+    for (const q of ['GIAY carton', 'Cardboard']) {
+      const results = await browse({ q }).expect(200);
+      expect(results.body.listings).toContainEqual(expect.objectContaining({ id: one.listingId }));
+    }
+  });
+
   it('full happy path: submit -> admin quote -> accept -> listing visible -> reserve', async () => {
     const sellerReg = await register('happy-seller');
     const sellerCookie = cookieFrom(sellerReg);
@@ -610,10 +639,30 @@ describe('Marketplace integration', () => {
     }
     expect((await reservationAction(id, 'schedule', schedule)).status).toBe(201);
     expect((await detail(sellerCookie)).body).toMatchObject({ ...schedule, scheduledAt: '2026-11-01T01:00:00.000Z' });
+    const inbox = (cookie: string) => request(app.getHttpServer())
+      .get('/account/pickup-updates').set('Cookie', cookie).expect(200);
+    await request(app.getHttpServer()).get('/account/pickup-updates').expect(401);
+    expect((await inbox(outsider)).body.updates).toEqual([]);
+    for (const cookie of [sellerCookie, subscribedBuyerCookie]) {
+      const response = await inbox(cookie);
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body.updates[0]).toEqual({
+        reservationId: id, status: 'RESERVED', categoryName,
+        scheduledAt: '2026-11-01T01:00:00.000Z', updatedAt: expect.any(String),
+      });
+    }
+    const earlier = { ...schedule, scheduledAt: '2026-10-29T08:00:00+07:00' };
+    await reservationAction(id, 'schedule', earlier).expect(201);
+    const moved = await inbox(sellerCookie);
+    expect(moved.body.updates).toHaveLength(1);
+    expect(moved.body.updates[0].scheduledAt).toBe('2026-10-29T01:00:00.000Z');
     expect((await reservationAction(id, 'complete', {})).status).toBe(400);
     expect((await reservationAction(id, 'complete', { ...settlement, sellerReceivedAmountVnd: -1 })).status).toBe(400);
     expect((await reservationAction(id, 'cancel', { reason: ' ' })).status).toBe(400);
     expect((await reservationAction(id, 'cancel', { reason: 'Buyer unavailable' })).status).toBe(201);
+    expect((await inbox(sellerCookie)).body.updates).toEqual([
+      expect.objectContaining({ reservationId: id, status: 'CANCELLED', scheduledAt: null }),
+    ]);
     expect((await prisma.reservation.findUniqueOrThrow({ where: { id } }))).toMatchObject({ status: 'CANCELLED', cancelledById: expect.any(String) });
     expect((await prisma.marketplaceListing.findUniqueOrThrow({ where: { id: listingId } })).status).toBe('AVAILABLE');
     const nextCookie = cookieFrom(await register('collection-next-buyer'));
@@ -636,6 +685,12 @@ describe('Marketplace integration', () => {
     const active = await prisma.reservation.findUniqueOrThrow({ where: { id: next.body.reservationId } });
     await expect(prisma.reservation.create({ data: { listingId, buyerId: active.buyerId } })).rejects.toMatchObject({ code: 'P2002' });
     expect((await reservationAction(active.id, 'complete', settlement)).status).toBe(201);
+    expect((await inbox(nextCookie)).body.updates).toEqual([
+      expect.objectContaining({ reservationId: active.id, status: 'COMPLETED', scheduledAt: null }),
+    ]);
+    expect((await inbox(subscribedBuyerCookie)).body.updates).not.toContainEqual(
+      expect.objectContaining({ reservationId: active.id }),
+    );
     expect((await request(app.getHttpServer()).get(`/marketplace/reservations/${active.id}`).set('Cookie', sellerCookie)).body).toMatchObject({ status: 'COMPLETED', ...settlement, contacts: null });
     const point = await prisma.pointEntry.findUniqueOrThrow({ where: { reason_referenceId: { reason: 'LISTING_COMPLETED', referenceId: listingId } } });
     expect(point.delta).toBe(2);

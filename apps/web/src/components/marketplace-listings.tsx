@@ -3,8 +3,9 @@
 import { AuthEntryLink } from "@/components/auth-entry-link";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { MarketplaceListing } from "@greencity/shared";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { MarketplaceQuerySchema, type MarketplaceListing, type MarketplaceQuery } from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
 import { useRouter } from "@/i18n/routing";
 import {
@@ -27,17 +28,89 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; data: MarketplaceListing[]; nextCursor?: string };
 
+type Eligibility = "unknown" | "error" | "eligible" | "not-eligible";
+type Filters = Omit<MarketplaceQuery, "limit" | "cursor">;
+type ResultsProps = { eligible: Eligibility; refreshSubscription: () => void };
+const filterSchema = MarketplaceQuerySchema.omit({ limit: true, cursor: true });
+const filterNames = ["q", "minWeightKg", "maxPricePerKgVnd"] as const;
+
+function readFilters(params: Pick<URLSearchParams, "get"> | FormData) {
+  return filterSchema.safeParse(Object.fromEntries(filterNames.map((key) =>
+    [key, String(params.get(key) ?? "").trim() || undefined],
+  )));
+}
+
+function SearchableLots(props: ResultsProps) {
+  const t = useTranslations("marketplace");
+  const params = useSearchParams();
+  const parsed = useMemo(() => readFilters(params), [params]);
+  const [invalid, setInvalid] = useState(false);
+  const searchKey = params.toString();
+  const inputClass = "mt-1.5 block min-h-11 w-full min-w-0 rounded-lg border border-edge bg-card px-3 text-base font-normal text-ink";
+
+  function apply(filters: Filters) {
+    setInvalid(false);
+    const url = new URL(window.location.href);
+    for (const name of filterNames) {
+      const value = filters[name];
+      if (value === undefined) url.searchParams.delete(name);
+      else url.searchParams.set(name, String(value));
+    }
+    url.searchParams.delete("cursor");
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const result = readFilters(new FormData(event.currentTarget));
+    if (!result.success) {
+      setInvalid(true);
+      const bad = event.currentTarget.elements.namedItem(String(result.error.issues[0]?.path[0]));
+      if (bad instanceof HTMLElement) bad.focus();
+      return;
+    }
+    apply(result.data);
+  }
+
+  return (
+    <>
+      <form key={`filters:${searchKey}`} role="search" aria-label={t("lots")} onSubmit={submit}
+        onReset={() => apply({})}
+        className="grid min-w-0 grid-cols-2 items-end gap-3 text-sm font-semibold sm:grid-cols-[2fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_auto]">
+        <label className="col-span-2 min-w-0 sm:col-span-1">
+          {t("searchLabel")}
+          <input className={inputClass} name="q" type="search" maxLength={80}
+            placeholder={t("searchHint")} defaultValue={params.get("q") ?? ""} />
+        </label>
+        <label className="min-w-0">
+          {t("minWeight")}
+          <input name="minWeightKg" inputMode="decimal" className={inputClass}
+            defaultValue={params.get("minWeightKg") ?? ""} />
+        </label>
+        <label className="min-w-0">
+          {t("maxPrice")}
+          <input name="maxPricePerKgVnd" inputMode="numeric" className={inputClass}
+            defaultValue={params.get("maxPricePerKgVnd") ?? ""} />
+        </label>
+        <div className="col-span-full flex gap-2 lg:col-span-1">
+          <button type="submit" className="min-h-11 flex-1 rounded-lg bg-primary px-5 text-white hover:bg-primary-hover lg:flex-none">{t("search")}</button>
+          <button type="reset" className="min-h-11 rounded-lg border border-edge bg-card px-4 text-primary hover:border-primary">{t("clear")}</button>
+        </div>
+        {invalid || !parsed.success ? (
+          <p role="alert" className="col-span-full text-sm font-medium text-red-800">{t("filterError")}</p>
+        ) : null}
+      </form>
+      {/* A new search owns its cursor and pending requests. Late responses
+          from the last search cannot replace or append to these results. */}
+      {parsed.success && <ListingResults key={`results:${searchKey}`} filters={parsed.data} {...props} />}
+    </>
+  );
+}
+
 export function MarketplaceListings() {
-  const locale = useLocale();
-  const tMkt = useTranslations("marketplace");
-  const tCommon = useTranslations("common");
   const { status: authStatus, clearSessionAndRedirect } = useAuth();
-  const [state, setState] = useState<LoadState>({ status: "loading" });
   const [load, setLoad] = useState<SubscriptionLoad>({ kind: "loading" });
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
-  const loadMorePending = useRef(false);
-  const eligible: "unknown" | "error" | "eligible" | "not-eligible" =
+  const eligible: Eligibility =
     authStatus !== "authenticated"
       ? "unknown"
       : load.kind === "error"
@@ -48,10 +121,52 @@ export function MarketplaceListings() {
             ? "eligible"
             : "not-eligible";
 
+  const [subscriptionRun, setSubscriptionRun] = useState(0);
+  const refreshSubscription = useCallback(() => {
+    setSubscriptionRun((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated") {
+      setLoad({ kind: "loading" });
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoad({ kind: "loading" });
+      const response = await fetchSubscriptionState();
+      if (cancelled) return;
+      const result = checkAuthExpiry(response, clearSessionAndRedirect);
+      setLoad(result.ok ? { kind: "ready", state: result.data } : { kind: "error" });
+    })();
+    return () => { cancelled = true; };
+  }, [authStatus, clearSessionAndRedirect, subscriptionRun]);
+
+  return (
+    <div className="min-w-0 space-y-6">
+      <BuyerPassPanel load={load} onSubscriptionChange={refreshSubscription} />
+      <Suspense fallback={<div className="skeleton h-24" />}>
+        <SearchableLots eligible={eligible} refreshSubscription={refreshSubscription} />
+      </Suspense>
+    </div>
+  );
+}
+
+function ListingResults({ filters, eligible, refreshSubscription }: ResultsProps & { filters: Filters }) {
+  const locale = useLocale();
+  const tMkt = useTranslations("marketplace");
+  const tCommon = useTranslations("common");
+  const { status: authStatus, clearSessionAndRedirect } = useAuth();
+  const [state, setState] = useState<LoadState>({ status: "loading" });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const loadMorePending = useRef(false);
+  const filtered = filterNames.some((key) => filters[key] !== undefined);
+
   const loadListings = useCallback(async () => {
     setState({ status: "loading" });
     setLoadMoreError(null);
-    const result = await fetchMarketplaceListings();
+    const result = await fetchMarketplaceListings(filters);
     if (!result.ok) {
       setState({ status: "error", message: marketplaceErrorMessage(result.error, locale) });
       return;
@@ -61,7 +176,7 @@ export function MarketplaceListings() {
       data: result.data.listings,
       nextCursor: result.data.nextCursor,
     });
-  }, [locale]);
+  }, [filters, locale]);
 
   useEffect(() => {
     void loadListings();
@@ -81,7 +196,7 @@ export function MarketplaceListings() {
     setLoadMoreError(null);
 
     try {
-      const result = await fetchMarketplaceListings({ cursor });
+      const result = await fetchMarketplaceListings({ ...filters, cursor });
       if (!result.ok) {
         setLoadMoreError(tCommon("loadMoreError"));
         return;
@@ -100,41 +215,17 @@ export function MarketplaceListings() {
       loadMorePending.current = false;
       setLoadingMore(false);
     }
-  }, [state, tCommon]);
-
-  const [subscriptionRun, setSubscriptionRun] = useState(0);
-  const refreshSubscription = useCallback(() => {
-    setSubscriptionRun((n) => n + 1);
-  }, []);
-
-  useEffect(() => {
-    if (authStatus !== "authenticated") {
-      setLoad({ kind: "loading" });
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      setLoad({ kind: "loading" });
-      const result = checkAuthExpiry(
-        await fetchSubscriptionState(),
-        clearSessionAndRedirect,
-      );
-      if (cancelled) return;
-      setLoad(
-        result.ok ? { kind: "ready", state: result.data } : { kind: "error" },
-      );
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [authStatus, clearSessionAndRedirect, subscriptionRun]);
+  }, [filters, state, tCommon]);
 
   return (
-    <div className="min-w-0 space-y-6">
-      <BuyerPassPanel load={load} onSubscriptionChange={refreshSubscription} />
-
-      <h2 className="font-display text-xl font-bold tracking-tight text-ink">
+    <div className="min-w-0 space-y-4">
+      <h2 aria-live="polite" className="font-display text-xl font-bold tracking-tight text-ink">
         {tMkt("lots")}
+        {state.status === "ready" && (
+          <span className="ml-2 text-sm font-medium text-muted">
+            {state.data.length}{state.nextCursor ? "+" : ""}
+          </span>
+        )}
       </h2>
       <div className="min-w-0">
         {state.status === "loading" ? (
@@ -156,8 +247,8 @@ export function MarketplaceListings() {
         ) : state.data.length === 0 ? (
           <EmptyState
             testId="cho-online-listings-empty"
-            title={locale === "en" ? "No listings available" : "Chưa có tin đăng"}
-            description={tMkt("noListings")}
+            title={filtered ? tMkt("noMatches") : tMkt("lots")}
+            description={filtered ? tMkt("broadenSearch") : tMkt("noListings")}
           />
         ) : (
           <>
@@ -214,7 +305,7 @@ function ListingCard({
 }: {
   listing: MarketplaceListing;
   authStatus: "loading" | "authenticated" | "unauthenticated";
-  eligible: "unknown" | "error" | "eligible" | "not-eligible";
+  eligible: Eligibility;
   clearSessionAndRedirect: () => void;
   onSubscriptionChange: () => void;
 }) {

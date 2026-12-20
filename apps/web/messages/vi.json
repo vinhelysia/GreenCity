@@ -275,7 +275,27 @@
     "unavailable": "Lô này không còn trên chợ.",
     "checking": "Đang kiểm tra gói…",
     "checkPass": "Kiểm tra lại gói",
-    "viewPass": "Xem Gói người mua"
+    "viewPass": "Xem Gói người mua",
+    "searchLabel": "Loại phế liệu",
+    "searchHint": "Tìm theo tên, ví dụ giấy carton",
+    "minWeight": "Tối thiểu (kg)",
+    "maxPrice": "Giá tối đa (đ/kg)",
+    "search": "Tìm kiếm",
+    "clear": "Xóa bộ lọc",
+    "filterError": "Tên tối đa 80 ký tự. Khối lượng phải lớn hơn 0 và không quá 1.000 kg. Đơn giá phải là số nguyên dương.",
+    "noMatches": "Không có lô phù hợp",
+    "broadenSearch": "Thử tìm loại khác, giảm khối lượng tối thiểu hoặc xóa bộ lọc."
+  },
+  "pickup": {
+    "title": "Thông báo thu gom",
+    "unread": "{count} thông báo thu gom chưa đọc",
+    "markAll": "Đánh dấu tất cả đã đọc",
+    "new": "Mới",
+    "RESERVED": "Đã hẹn thu gom",
+    "CANCELLED": "Đã hủy thu gom",
+    "COMPLETED": "Đã thu gom",
+    "updated": "Cập nhật lúc {time}",
+    "error": "Chưa tải được thông báo thu gom mới nhất."
   },
   "subscription": {
     "title": "Gói người mua GreenCity",
@@ -288,6 +308,9 @@
     "feature3": "Hỗ trợ trực tiếp từ đội ngũ GreenCity",
     "payWithPayOS": "Thanh toán an toàn qua payOS",
     "processing": "Đang khởi tạo thanh toán...",
+    "paymentApplying": "Đã nhận thanh toán. Gói người mua của bạn đang được kích hoạt.",
+    "paymentRecorded": "Thanh toán đã được ghi nhận. Chúng tôi chưa kiểm tra được trạng thái gói người mua. Bạn có thể thử lại mà không cần thanh toán thêm.",
+    "passCheckFailed": "Không kiểm tra được trạng thái gói người mua.",
     "paymentErrors": {
       "notConfigured": "Thanh toán VietQR chưa được mở trên môi trường này. Bạn thử lại sau nhé.",
       "providerUnavailable": "Chưa kết nối được cổng thanh toán. Bạn thử lại sau ít phút.",

@@ -169,7 +169,6 @@ export function BuyerPassPanel({
       }
 
       if (result.data.status === "PAID") {
-        clearPendingPaymentId();
         setPoll({ kind: "paid" });
         onSubscriptionChange();
         return;
@@ -264,6 +263,11 @@ export function BuyerPassPanel({
   const expiresAt =
     load.kind === "ready" ? load.state.subscription?.expiresAt : undefined;
 
+  // Keep the payment recoverable across a reload until the pass is confirmed.
+  useEffect(() => {
+    if (poll.kind === "paid" && active) clearPendingPaymentId();
+  }, [poll.kind, active]);
+
   function signedInBody() {
     if (poll.kind === "checking") {
       return <div aria-hidden="true" className="skeleton mt-3 h-12 w-full rounded-xl" />;
@@ -307,19 +311,18 @@ export function BuyerPassPanel({
 
     if (poll.kind === "paid" && !active && load.kind !== "error") {
       return (
-        <p
-          role="status"
-          data-testid="payment-applying"
-          className="mt-3 text-sm font-semibold text-primary"
-        >
-          {locale === "en" ? "Payment received, updating your Buyer Pass status..." : "Đã nhận thanh toán, đang cập nhật quyền cho tài khoản của bạn…"}
-        </p>
+        <div data-testid="payment-applying" className="mt-3 text-sm font-semibold text-primary">
+          <p role="status">{tSub("paymentApplying")}</p>
+          <button type="button" className="min-h-11 underline underline-offset-4" onClick={onSubscriptionChange}>
+            {tMkt("checkPass")}
+          </button>
+        </div>
       );
     }
 
     return (
       <>
-        {poll.kind === "paid" ? (
+        {poll.kind === "paid" && active ? (
           <p
             role="status"
             data-testid="payment-success"
@@ -357,9 +360,7 @@ export function BuyerPassPanel({
             className="mt-3 text-sm text-coral"
           >
             <p>
-              {poll.kind === "paid"
-                ? (locale === "en" ? "Payment recorded, but unable to check pass status." : "Thanh toán đã được ghi nhận, nhưng chúng tôi chưa kiểm tra được trạng thái gói người mua của bạn.")
-                : (locale === "en" ? "Unable to check Buyer Pass status." : "Không kiểm tra được trạng thái gói người mua.")}
+              {poll.kind === "paid" ? tSub("paymentRecorded") : tSub("passCheckFailed")}
             </p>
             <button
               type="button"

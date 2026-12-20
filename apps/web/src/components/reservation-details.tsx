@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReservationDetail } from "@greencity/shared";
 import { useAuth } from "@/components/auth-provider";
+import { usePickupUpdates } from "@/components/providers";
 import { EcoBadge } from "@/components/eco-badge";
 import { EcoMorphIcon, MORPH_PATHS } from "./morph-icon";
 import { checkAuthExpiry, fetchReservation, marketplaceErrorMessage } from "@/lib/api";
@@ -86,6 +87,8 @@ export function AccountReservationDetails() {
 
 function SelectedReservation() {
   const id = useSearchParams().get("reservation");
+  const { updates } = usePickupUpdates();
+  const updatedAt = updates.find((row) => row.reservationId === id)?.updatedAt;
   const { user, clearSessionAndRedirect } = useAuth();
   const locale = useLocale();
   const t = useTranslations("collection");
@@ -106,12 +109,12 @@ function SelectedReservation() {
       setState(result.ok ? { id, status: "ready", data: result.data } : { id, status: "error", message: marketplaceErrorMessage(result.error, locale) });
     })();
     return () => { cancelled = true; };
-  }, [id, user, clearSessionAndRedirect, locale, run]);
+  }, [id, user, clearSessionAndRedirect, locale, run, updatedAt]);
 
   if (!id) return null;
   const loading = state.id !== id || state.status === "loading";
   return (
-    <section data-testid="account-reservation-detail" aria-busy={loading} aria-live="polite" className="min-w-0 rounded-lg border border-edge bg-paper p-5">
+    <section id="pickup-detail" tabIndex={-1} data-testid="account-reservation-detail" aria-busy={loading} aria-live="polite" className="min-w-0 rounded-lg border border-edge bg-paper p-5">
       <h2 className="mb-4 font-display text-xl font-bold text-ink">{t("title")}</h2>
       {loading ? <p role="status">{t("loading")}</p> : state.status === "ready" ? <ReservationSummary reservation={state.data} /> : state.status === "error" ? <p role="alert" className="text-sm text-red-800">{state.message}</p> : null}
       <button type="button" disabled={loading} onClick={() => setRun(n => n + 1)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border border-edge px-4 text-sm font-semibold hover:bg-mint-surface disabled:opacity-60"><EcoMorphIcon icon={loading ? MORPH_PATHS.clock : MORPH_PATHS.refresh} />{t("refresh")}</button>

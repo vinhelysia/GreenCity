@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   AccountHistorySchema,
+  PickupUpdatesSchema,
   type AccountHistory,
 } from '@greencity/shared';
 import { PrismaService } from '../prisma/prisma.service';
@@ -14,6 +15,38 @@ import { PrismaService } from '../prisma/prisma.service';
 @Injectable()
 export class AccountHistoryService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getPickupUpdates(userId: string) {
+    // Each schedule, cancellation and completion writes an audit event in
+    // the reservation transaction. Use its timestamp, not the appointment
+    // date, so moving an older pickup earlier still surfaces it as new.
+    const rows = await this.prisma.$queryRaw<{
+      reservationId: string;
+      categoryName: string;
+      status: string;
+      scheduledAt: Date | null;
+      updatedAt: Date;
+    }[]>`
+      SELECT r.id AS "reservationId", l."categoryName", r.status::text AS status,
+             r."scheduledAt", MAX(a."createdAt") AS "updatedAt"
+      FROM "Reservation" r
+      JOIN "MarketplaceListing" l ON l.id = r."listingId"
+      JOIN "AuditLog" a ON a."targetId" = r.id AND a."targetType" = 'Reservation'
+      WHERE (r."buyerId" = ${userId} OR l."sellerId" = ${userId})
+        AND a.action IN ('reservation.schedule', 'reservation.cancel', 'reservation.complete')
+      GROUP BY r.id, l."categoryName"
+      ORDER BY "updatedAt" DESC, r.id DESC
+      LIMIT 10
+    `;
+    return PickupUpdatesSchema.parse({
+      userId,
+      updates: rows.map((row) => ({
+        ...row,
+        scheduledAt: row.status === 'RESERVED' ? row.scheduledAt?.toISOString() ?? null : null,
+        updatedAt: row.updatedAt.toISOString(),
+      })),
+    });
+  }
 
   async getRecent(userId: string, limit: number): Promise<AccountHistory> {
     const [reservations, subscriptions, payments] = await Promise.all([

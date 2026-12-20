@@ -43,8 +43,7 @@ async function registerAndSignIn(page: Page, name: string): Promise<void> {
   await page.getByLabel("Email").fill(email(name));
   await page.getByLabel("Mật khẩu", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
-  // Registration signs the user in without leaving the page, so the header
-  // control is the signal — waiting on a URL change waits forever.
+  // Registration signs in before the redirect to the account dashboard.
   await expect(page.getByTestId("header-logout")).toBeVisible({
     timeout: 15_000,
   });
@@ -681,6 +680,9 @@ test("shows applying, not a second CTA, while the pass has not refreshed yet", a
   await expect(page.getByTestId("payment-applying")).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByTestId("payment-success")).toHaveCount(0);
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(page.getByTestId("payment-applying")).toBeVisible();
   await expect(page.getByTestId("buyer-pass-checkout")).toHaveCount(0);
 
   assertCleanRuntime(issues, "buyer-pass-applying");
@@ -690,23 +692,23 @@ test("recovers from a failed refetch after payment, then activates on retry", as
   page,
 }) => {
   const issues = attachRuntimeGuards(page, { allowServiceUnavailable: true });
-  let meCalls = 0;
+  let checkoutStarted = false;
+  let checksAfterCheckout = 0;
 
   await installApiMock(page, ({ path, method }) => {
     if (path === LISTINGS_PATH) return reply(LISTINGS);
-    // Three calls land before any retry: the pre-checkout load, the fresh
-    // page own initial check right after the payOS redirect, and only then the
-    // refetch onSubscriptionChange triggers once poll observes PAID — that
-    // third call is the one that must fail here. A 4th call, from clicking
-    // Retry, is the one that succeeds.
+    // Registration can also load the account dashboard. Only count checks
+    // after checkout, starting with the return page and then the PAID refetch.
     if (path === SUBSCRIPTIONS_PATH) {
-      meCalls += 1;
-      if (meCalls === 3) {
+      if (!checkoutStarted) return reply(subscriptionState(false));
+      checksAfterCheckout += 1;
+      if (checksAfterCheckout === 2) {
         return reply({ error: { code: "UNKNOWN_ERROR", message: "boom" } }, 503);
       }
-      return reply(subscriptionState(meCalls >= 4));
+      return reply(subscriptionState(checksAfterCheckout >= 3));
     }
     if (path === PAYMENTS_PATH && method === "POST") {
+      checkoutStarted = true;
       return reply(
         {
           paymentId: PAYMENT_ID,
@@ -737,6 +739,8 @@ test("recovers from a failed refetch after payment, then activates on retry", as
   const recovery = page.getByTestId("subscription-error");
   await expect(recovery).toBeVisible({ timeout: 15_000 });
   await expect(recovery).toContainText("Thanh toán đã được ghi nhận");
+  await expect(page.getByTestId("payment-success")).toHaveCount(0);
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), PENDING_KEY)).toBe(PAYMENT_ID);
   await expect(page.getByTestId("buyer-pass-checkout")).toHaveCount(0);
 
   await page.getByTestId("subscription-retry").click();

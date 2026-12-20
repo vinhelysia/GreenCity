@@ -275,7 +275,27 @@
     "unavailable": "This lot is no longer available.",
     "checking": "Checking your pass…",
     "checkPass": "Check pass again",
-    "viewPass": "View Buyer Pass"
+    "viewPass": "View Buyer Pass",
+    "searchLabel": "Material",
+    "searchHint": "Search by name, e.g. cardboard",
+    "minWeight": "Min. kg",
+    "maxPrice": "Max. VND/kg",
+    "search": "Search",
+    "clear": "Clear filters",
+    "filterError": "Use up to 80 characters for the name, a weight above 0 and up to 1,000 kg, and a positive whole price in VND.",
+    "noMatches": "No matching lots",
+    "broadenSearch": "Try another material, lower the minimum weight or clear the filters."
+  },
+  "pickup": {
+    "title": "Pickup updates",
+    "unread": "{count, plural, one {# unread pickup update} other {# unread pickup updates}}",
+    "markAll": "Mark all as read",
+    "new": "New",
+    "RESERVED": "Pickup scheduled",
+    "CANCELLED": "Pickup cancelled",
+    "COMPLETED": "Pickup completed",
+    "updated": "Updated {time}",
+    "error": "Could not refresh pickup updates."
   },
   "subscription": {
     "title": "GreenCity Buyer Pass",
@@ -288,6 +308,9 @@
     "feature3": "Direct support from GreenCity team",
     "payWithPayOS": "Secure checkout via payOS",
     "processing": "Redirecting to checkout...",
+    "paymentApplying": "Payment received. Your Buyer Pass is still being activated.",
+    "paymentRecorded": "Payment received. We couldn’t confirm your Buyer Pass yet. Check again without paying again.",
+    "passCheckFailed": "We couldn’t check your Buyer Pass status.",
     "paymentErrors": {
       "notConfigured": "VietQR checkout is not available in this environment. Please try again later.",
       "providerUnavailable": "Unable to connect to the payment provider. Please try again in a few minutes.",

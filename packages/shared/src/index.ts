@@ -52,6 +52,26 @@ export const PaginationQuerySchema = z.object({
 });
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
 
+export const MarketplaceQuerySchema = PaginationQuerySchema.extend({
+  q: z.string().trim().min(1).max(80).optional(),
+  minWeightKg: z.union([z.number(), z.string().regex(/^\d+(?:[.,]\d+)?$/)])
+    .transform((value) => Number(String(value).replace(",", ".")))
+    .pipe(z.number().positive().max(1000)).optional(),
+  maxPricePerKgVnd: z.union([z.number(), z.string().regex(/^\d+$/)])
+    .transform(Number)
+    .pipe(z.number().int().positive().max(2_147_483_647)).optional(),
+});
+export type MarketplaceQuery = z.infer<typeof MarketplaceQuerySchema>;
+
+// The listing stores the Vietnamese name. Search and display share its aliases.
+export const CATEGORY_TRANSLATIONS_EN: Readonly<Record<string, string>> = {
+  "Chai nhựa PET": "PET Plastic Bottles",
+  "Chai thủy tinh": "Glass Bottles",
+  "Giấy carton": "Cardboard",
+  "Lon nhôm": "Aluminum Cans",
+  "Sắt vụn": "Scrap Iron",
+};
+
 /**
  * Optional bounded snapshot for an existing owner-only list. It intentionally
  * has no cursor: callers use it for a small "Recent" panel, while legacy full
@@ -376,6 +396,18 @@ export const ReserveListingResponseSchema = z.object({ ok: z.literal(true), rese
 export type ReserveListingResponse = z.infer<typeof ReserveListingResponseSchema>;
 
 export const ReservationStatusSchema = z.enum(["RESERVED", "COMPLETED", "CANCELLED"]);
+
+export const PickupUpdatesSchema = z.object({
+  userId: z.string().min(1),
+  updates: z.array(z.object({
+    reservationId: z.string().min(1),
+    categoryName: z.string(),
+    status: ReservationStatusSchema,
+    scheduledAt: z.string().datetime().nullable(),
+    updatedAt: z.string().datetime(),
+  })).max(10),
+});
+export type PickupUpdates = z.infer<typeof PickupUpdatesSchema>;
 export const ScheduleReservationSchema = z.object({
   scheduledAt: z.string().datetime({ offset: true }),
   pickupLocation: z.string().trim().min(3).max(240),

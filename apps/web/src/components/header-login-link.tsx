@@ -5,6 +5,7 @@ import { AuthEntryLink } from "@/components/auth-entry-link";
 import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { usePickupUpdates } from "@/components/providers";
 import { Link, usePathname } from "@/i18n/routing";
 
 /**
@@ -14,6 +15,9 @@ import { Link, usePathname } from "@/i18n/routing";
 export function HeaderLoginLink() {
   const pathname = usePathname();
   const { user, status, logout } = useAuth();
+  const { updates } = usePickupUpdates();
+  const unread = updates.filter((row) => row.unread).length;
+  const tPickup = useTranslations("pickup");
   const tNav = useTranslations("navigation");
   const tAuth = useTranslations("auth");
   const tFooter = useTranslations("footer");
@@ -87,7 +91,7 @@ export function HeaderLoginLink() {
             // pill beside it it was squeezed to its 44px floor at every desktop
             // width — a name cut to "D" or "Duy …" reads as a rendering bug.
             // The full name stays in the tooltip and the accessible name.
-            "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm font-bold transition-colors duration-quick ease-out",
+            "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm font-bold transition-colors duration-quick ease-out",
             accountActive
               ? "border-primary bg-primary text-white"
               : "border-primary-soft bg-primary-soft text-primary hover:border-primary",
@@ -100,6 +104,14 @@ export function HeaderLoginLink() {
           <span data-testid="header-user-label" className="sr-only">
             {label}
           </span>
+          <span aria-live="polite" className="sr-only">
+            {unread > 0 ? tPickup("unread", { count: unread }) : ""}
+          </span>
+          {unread > 0 && (
+            <span data-testid="pickup-unread" aria-hidden="true" className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-warm-700 px-1 text-xs font-bold text-white ring-2 ring-card">
+              {unread}
+            </span>
+          )}
         </Link>
         <button
           type="button"

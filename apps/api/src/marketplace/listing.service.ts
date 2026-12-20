@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { CATEGORY_TRANSLATIONS_EN, type MarketplaceQuery } from '@greencity/shared';
 import type {
   AdminListingList, CancelReservation, CompleteReservation,
   ListingStatus, MarketplaceListingList, ScheduleReservation,
@@ -27,6 +28,11 @@ import { SubscriptionService } from './subscription.service';
 import { toListingDto, toReservationDto } from './marketplace.mapper';
 
 const contactSelect = { displayName: true, email: true, phone: true } as const;
+
+function searchText(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/đ/g, 'd');
+}
+
 const reservationInclude = {
   listing: { include: { seller: { select: contactSelect } } },
   buyer: { select: contactSelect },
@@ -46,18 +52,36 @@ export class ListingService {
   async list(
     viewerId: string | null,
     pagination: PaginationParams = { limit: 20 },
+    filters: Omit<MarketplaceQuery, 'limit' | 'cursor'> = {},
   ): Promise<MarketplaceListingList> {
-    // ponytail: only AVAILABLE items are "on the market" today; add a status
-    // filter param if a buyer-facing history view is ever requested.
+    const where: Prisma.MarketplaceListingWhereInput = { status: 'AVAILABLE' };
+    if (filters.minWeightKg !== undefined) {
+      where.estimatedWeightKg = { gte: filters.minWeightKg };
+    }
+    if (filters.maxPricePerKgVnd !== undefined) {
+      where.buyerPricePerKgVnd = { lte: filters.maxPricePerKgVnd };
+    }
+    if (filters.q) {
+      // Match distinct snapshot names, including materials renamed after sale.
+      // Only matching lots enter pagination, even for accent-free searches.
+      const names = await this.prisma.marketplaceListing.groupBy({
+        by: ['categoryName'],
+        where,
+      });
+      const terms = searchText(filters.q).split(/\s+/).filter(Boolean);
+      const matching = names.filter(({ categoryName }) => {
+        const english = Object.hasOwn(CATEGORY_TRANSLATIONS_EN, categoryName)
+          ? CATEGORY_TRANSLATIONS_EN[categoryName] : '';
+        const haystack = searchText(`${categoryName} ${english}`);
+        return terms.length > 0 && terms.every((term) => haystack.includes(term));
+      });
+      if (!matching.length) return { listings: [] };
+      where.categoryName = { in: matching.map(({ categoryName }) => categoryName) };
+    }
     const rows = await this.prisma.marketplaceListing.findMany({
       where: pagination.cursor
-        ? {
-            AND: [
-              { status: 'AVAILABLE' },
-              paginationKeysetWhere(pagination.cursor),
-            ],
-          }
-        : { status: 'AVAILABLE' },
+        ? { AND: [where, paginationKeysetWhere(pagination.cursor)] }
+        : where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: pagination.limit + 1,
       include: { scrapRequest: { include: { category: true } } },

@@ -14,6 +14,12 @@ import { AccountHistoryService } from './account-history.service';
 export class AccountHistoryController {
   constructor(private readonly accountHistory: AccountHistoryService) {}
 
+  @Get('pickup-updates')
+  @Header('Cache-Control', 'private, no-store')
+  pickupUpdates(@CurrentUser() auth: AuthContext) {
+    return this.accountHistory.getPickupUpdates(auth.user.id);
+  }
+
   @Get('history')
   @Header('Cache-Control', 'private, no-store')
   history(
